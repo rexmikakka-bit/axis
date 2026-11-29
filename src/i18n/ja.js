@@ -1648,6 +1648,8 @@ export default {
   "Repair amount": "リペア量",
   "Tracking": "トラッキング",
   "Activation cost": "起動コスト",
+  "Capacitor recharge time": "キャパシタ再充電時間",
+  "Drone control range": "ドローン制御範囲",
   "Velocity": "速度",
   "Cycle time": "サイクル時間",
   "Drain amount": "吸収量",

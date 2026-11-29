@@ -687,7 +687,9 @@ function FitCard({ cardRef, fitName, shipName, shipTypeID, shipFaction, shipClas
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexShrink: 0 }}>
             <span style={{ fontWeight: 700, letterSpacing: ".04em", fontSize: 13, color: T.accent }}>AXIS</span>
-            {version && <span style={{ fontSize: 11, color: T.dim, fontVariantNumeric: "tabular-nums" }}>{version}</span>}
+            {/* Proportional figures: Saira's tabular "1" and "." are digit-width, which spaced
+                "1.28.11" out into "1 .28.1 1". */}
+            {version && <span style={{ fontSize: 11, color: T.dim }}>{version}</span>}
           </div>
         </div>
       </div>

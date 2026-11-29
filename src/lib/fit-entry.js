@@ -13,6 +13,7 @@
 import { TYPES, tidByName, isT3Cruiser, T3C_SUBSYSTEM_GROUPS } from "../calc.js";
 import { DRONE_TYPES } from "../dogma-engine-init.js";
 import { buildSlotsFromEFT } from "./core.js";
+import { onePerSlot } from "./booster-slots.js";
 
 export const emptyImplants = () => Array.from({ length: 10 }, (_, i) => ({ slot: i + 1, name: "[Empty]", bonus: null }));
 
@@ -78,7 +79,7 @@ export function buildFitEntry(parsed, { id, modified = fitDateStamp(), buildBoos
     if (idx >= 0) implants[idx] = { slot: ip.slot, name: ip.name, bonus: null };
   }
 
-  const boosters = buildBooster ? (boosterNames ?? []).map(buildBooster) : [];
+  const boosters = buildBooster ? onePerSlot((boosterNames ?? []).map(n => buildBooster(n))) : [];
 
   return { id, name: fitName, modified, slots, drones, fighters, cargo, implants, boosters };
 }

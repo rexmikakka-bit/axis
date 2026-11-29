@@ -9112,6 +9112,16 @@ Nanofiber Internal Structure II
   check('sync', 'Xyston SY-1020, skill at 0: 8%', omen(0, RIG, [SY]).cpuTotal / bareCpu, 0.92, 1e-4);
   check('sync', 'Xyston SY-1020, skill at V: 4%', omen(5, RIG, [SY]).cpuTotal / bareCpu, 0.96, 1e-4);
   check('sync', 'the skill does NOT reduce the faction penalty', `${omen(0).capRechargeMs}/${omen(5).capRechargeMs}`, '1271250/1271250');
+  // The Info page lists every drawback, not only the CPU one: a pirate rig's own penalty is a plain
+  // non-growing modifier, and it was missing from the page.
+  const { synchronizerBonuses } = await import('./lib/synchronizer.js');
+  const drawbacks = (n) => synchronizerBonuses(tid(n)).drawbacks.map(d => `${d.label} ${A(n, d.attr)}`).join(' | ');
+  check('sync', 'Info: a navy rig has only the CPU drawback', drawbacks('Medium Caldari Navy Synchronizer'), 'CPU output -10');
+  check('sync', 'Info: Domination lists its HP penalty, all three layers in one row', drawbacks('Medium Domination Synchronizer'), 'CPU output -10 | Shield HP, Armor HP, Structure HP -30');
+  check('sync', 'Info: Dark Blood lists its cap recharge penalty', drawbacks(RIG), 'CPU output -10 | Capacitor recharge time 200');
+  check('sync', 'Info: True Sansha names the afterburners', drawbacks('Medium True Sansha Synchronizer'), 'CPU output -10 | Activation cost (afterburners) 400');
+  check('sync', 'Info: Dread Guristas lists its drone range penalty', drawbacks('Medium Dread Guristas Synchronizer'), 'CPU output -10 | Drone control range -60');
+  check('sync', 'Info: a drawback never shows as a bonus too', synchronizerBonuses(tid('Medium Domination Synchronizer')).bonuses.some(b => /Penalty|drawback/.test(b.attr)) ? 1 : 0, 0, 0);
   check('sync', 'skill is in the catalog under Rigging, real typeID', `${SKILL_CATALOG.find(e => e.key === 'synchronizationRigging')?.group}/${SKILL_CATALOG.find(e => e.key === 'synchronizationRigging')?.typeID}`, 'Rigging/96100');
   check('sync', 'the ten Xyston implants are in the slot 10 picker', [...IMPLANT_NAME_TO_SLOT].filter(([n, s]) => /'Xyston'/.test(n) && s === 10).length, 10, 0);
   const AR = "Vigilant Tyrannos 'Xyston' Armor Rigging AR-1020";
@@ -9648,6 +9658,38 @@ Nanofiber Internal Structure II
   check('subswap', "a Tengu's subsystem refuses a Legion", subsystemSwapTarget(fitted, bySlot(tengu, 126)[0].typeID, 'Legion').error, 'hull');
   check('subswap', 'an empty slot is found by its index', subsystemSwapTarget([fitted[0], { id: 'e1', type: 'empty' }, fitted[2], fitted[3]], otherDef.typeID, 'Legion').slotId, 'e1');
   check('subswap', 'no subsystem slots: refused', subsystemSwapTarget([], otherDef.typeID, 'Rupture').error ?? 'none', 'hull');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ONE BOOSTER PER SLOT (lib/booster-slots.js), as in eos HandledBoosterList. Exile and Blue Pill are
+// both slot 1, Drop slot 2.
+// ─────────────────────────────────────────────────────────────────────────────
+{
+  const BS = await import('./lib/booster-slots.js');
+  const { buildFitEntry } = await import('./lib/fit-entry.js');
+  const bst = (name, id, active = true) => ({ id, name, active });
+  const names = (l) => l.map(b => b.name).join('|');
+  const EX = 'Standard Exile Booster', BP = 'Strong Blue Pill Booster', DR = 'Standard Drop Booster';
+  check('boosterslot', 'Exile and Blue Pill share slot 1', [EX, BP].map(n => BS.boosterSlot({ name: n })).join(), '1,1');
+  const two = [bst(EX, 1), bst(DR, 2)];
+  check('boosterslot', 'adding replaces the slot holder', names(BS.withBooster(two, bst(BP, 3))), `${BP}|${DR}`);
+  check('boosterslot', 'an inactive booster still holds its slot', names(BS.withBooster([bst(EX, 1, false)], bst(BP, 3))), BP);
+  check('boosterslot', 'a free slot appends', names(BS.withBooster([bst(EX, 1)], bst(DR, 3))), `${EX}|${DR}`);
+  check('boosterslot', 're-adding the same drug changes nothing', BS.withBooster(two, bst(EX, 9)) === two ? 1 : 0, 1, 0);
+  check('boosterslot', 'deleted boosters never conflict', BS.withBooster([bst('Gone A', 1)], bst('Gone B', 2)).length, 2, 0);
+  const sw = BS.swapBooster([bst(EX, 1, false), bst(DR, 2)], 1, bst(DR, 77));
+  check('boosterslot', 'a swap keeps id and on/off and clears its new slot', sw.map(b => [b.id, b.name, b.active].join(':')).join('|'), `1:${DR}:false`);
+  check('boosterslot', 'saved duplicates: first wins', names(BS.onePerSlot([bst(EX, 1), bst(DR, 2), bst(BP, 3)])), `${EX}|${DR}`);
+  check('boosterslot', 'saved duplicates: on beats off', names(BS.onePerSlot([bst(EX, 1, false), bst(BP, 3)])), BP);
+  check('boosterslot', 'a legal list keeps its identity', BS.onePerSlot(two) === two ? 1 : 0, 1, 0);
+  const lib = { Rifter: [{ id: 1, boosters: [bst(EX, 1), bst(BP, 2)] }], Merlin: [{ id: 1, boosters: two }] };
+  const fixed = BS.libraryOnePerSlot(lib);
+  check('boosterslot', 'the library pass fixes a bad hull', names(fixed.Rifter[0].boosters), EX);
+  check('boosterslot', 'and leaves a good hull untouched', fixed.Merlin === lib.Merlin ? 1 : 0, 1, 0);
+  const p = parseEFT(`[Rifter, x]\n\n\n\n\n${EX}\n${BP}\n${DR}\n`);
+  check('boosterslot', 'EFT carries all three names', p.boosterNames?.length, 3, 0);
+  check('boosterslot', 'an import keeps the first per slot, as pyfa does',
+    names(buildFitEntry(p, { id: 1, buildBooster: n => bst(n, n) }).boosters), `${EX}|${DR}`);
 }
 console.log('\n' + '─'.repeat(72));
 if (failures.length === 0) {

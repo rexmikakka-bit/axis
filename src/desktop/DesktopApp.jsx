@@ -485,10 +485,20 @@ function DesktopApp() {
         try { mod = await resolveItemLink(one.link); } catch (err) { flash("none", t("Couldn't read that item from EVE: {why}", { why: err?.message ?? "" }), 5000); return; }
       }
       const placed = pastedSlot(sh, mod);
-      if (!placed || !adder.current) { flash("none", t("{name} doesn't go in any rack this ship has", { name: mod.name }), 4000); return; }
+      if (!placed) { flash("none", t("{name} doesn't go in any rack this ship has", { name: mod.name }), 4000); return; }
       // The adder takes a browser-style module record; a roll travels as its mutaplasmid + values.
-      const n = adder.current(placed.secKey, { ...moduleByName(mod.name), name: mod.name, typeID: mod.typeID,
-        ...(mod.mutaplasmid ? { mutaplasmid: mod.mutaplasmid, mutations: { ...mod.mutations }, abyssalItemId: mod.abyssalItemId } : {}) });
+      const rec = { ...moduleByName(mod.name), name: mod.name, typeID: mod.typeID,
+        ...(mod.mutaplasmid ? { mutaplasmid: mod.mutaplasmid, mutations: { ...mod.mutations }, abyssalItemId: mod.abyssalItemId } : {}) };
+      // The adder exists only while the Fitting window is mounted HERE. Popped out, the add goes over
+      // the channel to it; closed or behind another tab, it is brought up and the add waits for it.
+      if (!adder.current) {
+        const fw = keysRef.current.windows?.fitting;
+        if (fw?.open && fw?.detached) { keysRef.current.remoteAdd(placed.secKey, rec); flash("success", t("Fitted {name}", { name: mod.name }), 3000); return; }
+        openWindow(setLayoutState, "fitting");
+        for (let i = 0; i < 20 && !adder.current; i++) await new Promise(r => setTimeout(r, 50));
+        if (!adder.current) { flash("none", t("Open the Fitting window to add modules."), 4000); return; }
+      }
+      const n = adder.current(placed.secKey, rec);
       flash(n ? "success" : "none", n ? t("Fitted {name}", { name: mod.name }) : t("No free slot for {name}", { name: mod.name }), 3000);
     };
     window.addEventListener("keydown", onKey);
@@ -525,7 +535,7 @@ function DesktopApp() {
     setBrowserMode({ mode: "ships", n: Date.now() });
   };
   const hasFit = !!s.activeFit?.ship;
-  keysRef.current = { s, hasFit, sheet, newTab, ship, adder: adderRef, windows: layoutState.windows };
+  keysRef.current = { s, hasFit, sheet, newTab, ship, adder: adderRef, remoteAdd, windows: layoutState.windows };
 
   return (
     <InspectContext.Provider value={insp.value}><SheetFrame.Provider value={DialogFrame}><SkillsProvider value={s.fitSkills}>

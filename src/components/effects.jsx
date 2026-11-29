@@ -8,6 +8,7 @@ import { BOOSTER_DATA, CMD_SHIP_FITS, WARFARE_BUFF_UNIT, haptic } from "../lib/c
 import { byRecentlyModified } from "../lib/fit-order.js";
 import { boosterSideEffectsFor, computeProjectedReps, computeCommandBursts, calcRangeFactor, stackingPenalty, jamChanceFrom, SKILL_DEFAULTS, tidByName, TYPES } from "../calc.js";
 import { t } from "../lib/i18n.js";
+import { boosterSlot, withBooster, swapBooster } from "../lib/booster-slots.js";
 import { projectedFitEffects, projectedSource } from "../lib/projection.js";
 import { PROJECTED_MODULES, MAX_QTY, isProjectedModule, makeProjectedModule, projectedModuleLabel, scriptLabel, scriptsFor, clampQty } from "../lib/projected-modules.js";
 import { LINK_DEFS, CATEGORIES, STRENGTHS, ALL_LINKS, BUFF_NAMES, LINK_UNIT, linksOf, makeLink, isLink, linkLabel, linkBursts, strengthLabel } from "../lib/command-links.js";
@@ -525,14 +526,8 @@ export function boosterBonuses(b){
     .map(([k,v])=>`${boosterLabel(k)} ${boosterBonusValue(k,v)}`);
 }
 
-// A booster's slot is CCP's `boosterness` (attr 1087). Read from the type rather than the saved
-// booster record, because a record restored from an older fit may predate the field entirely.
-export function boosterSlotOf(b){
-  const rec=TYPES[tidByName(b?.name)];
-  const a=rec?.attrs??rec?.a??{};
-  const n=Number(a.boosterness??a['1087']);
-  return Number.isFinite(n)?n:99;
-}
+// For display and sorting; a booster whose slot cannot be resolved sorts last.
+export function boosterSlotOf(b){return boosterSlot(b)??99;}
 
 // Order is the SWIPE order as well as the tab order, so the two cannot drift apart.
 //
@@ -647,11 +642,9 @@ export function EffectsScreen({fitsDB,boosters,setBoosters,projFits,setProjFits,
         <BoosterSideEffects booster={b} onUpdate={nb=>setBoosters(boosters.map(x=>x.id===b.id?nb:x))}/>
       </div>))}
       <button className="press" onClick={()=>{haptic();setShowBoosterPicker(true);}} style={{width:"100%",padding:"12px 0",background:C.accentLight,border:`1px solid ${C.accentBorder}`,borderRadius:8,color:C.accent,fontSize:13,fontWeight:700,cursor:"pointer",marginTop:4}}>{t("+ Add Booster")}</button>
-      {showBoosterPicker&&<BoosterPickerSheet onAdd={b=>setBoosters(prev=>[...prev,b])} onClose={()=>setShowBoosterPicker(false)}/>}
+      {showBoosterPicker&&<BoosterPickerSheet onAdd={b=>setBoosters(prev=>withBooster(prev,b))} onClose={()=>setShowBoosterPicker(false)}/>}
       {infoItem&&<ItemDetailSheet typeID={infoItem.typeID} name={infoItem.name} onClose={()=>setInfoItem(null)}
-        onSwap={v=>setBoosters(bs=>bs.map(x=>x.id===infoItem.boosterId
-          ? {...buildBoosterFromName(v.name), id:x.id, active:x.active}   // keep slot identity + on/off
-          : x))}/>}
+        onSwap={v=>setBoosters(bs=>swapBooster(bs,infoItem.boosterId,buildBoosterFromName(v.name)))}/>}
     </div>)}
     {section==="projected"&&(<div style={{flex:1,overflowY:"auto",padding:12}}>
       <div style={{fontSize:11,color:C.textMute,marginBottom:12}}>{t("Project another fit's effects onto this ship. Remote reps and EWAR scale with range. Modules use the source fit's active/overheated state.")}</div>

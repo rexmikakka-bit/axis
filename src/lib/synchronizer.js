@@ -27,6 +27,7 @@ const TARGET_LABEL = {
   falloff: () => t("Falloff"), falloffEffectiveness: () => t("Falloff"), speedFactor: () => t("Speed boost"),
   stasisWebifierResistance: () => t("Incoming web strength"), signatureRadius: () => t("Signature radius"),
   warpSpeedMultiplier: () => t("Warp speed"), cpuOutput: () => t("CPU output"),
+  rechargeRate: () => t("Capacitor recharge time"), droneControlDistance: () => t("Drone control range"),
   scanGravimetricStrengthBonus: () => t("Jam strength"), scanLadarStrengthBonus: () => t("Jam strength"),
   scanMagnetometricStrengthBonus: () => t("Jam strength"), scanRadarStrengthBonus: () => t("Jam strength"),
   shieldEmDamageResonance: () => t("Shield EM resistance"), shieldThermalDamageResonance: () => t("Shield thermal resistance"),
@@ -58,7 +59,7 @@ const mods = (typeID) => (TYPES[typeID]?.e ?? []).flatMap(eid => EFFECTS_DATA[ei
 
 /**
  * A Synchronizer's bonuses, or null for any other item:
- * {faction, setAttr, perModule, bonuses: [{attr, label, scope, sign}], drawback: {attr, label} | null}.
+ * {faction, setAttr, perModule, bonuses: [{attr, label, sign}], drawbacks: [{attr, label}]}.
  * `attr` is the rig's own attribute holding the number; `sign` turns it into what the row prints
  * (-1 for a resonance, which the page shows as a resistance gained). Bonuses that print the same
  * label for the same attribute are one row, their scopes joined.
@@ -87,16 +88,28 @@ export function synchronizerBonuses(typeID) {
       } else add(bonusID, m);
     }
   }
-  const dm = all.find(m => attrName(m.modifyingAttributeID) === "drawback");
-  const drawback = dm ? { attr: "drawback", label: TARGET_LABEL[attrName(dm.modifiedAttributeID)]?.() ?? camel(attrName(dm.modifiedAttributeID)) } : null;
+  // Drawbacks: whatever else reaches the ship and does not grow. Every rig's CPU cost (`drawback`),
+  // plus a pirate rig's own penalty (rigShieldArmorHullHitpointsPenalty on all three HP layers,
+  // rigDroneControlRangePenalty, ...). One row per attribute, its targets and scopes joined.
+  const hidden = new Set(all.filter(m => m.func === "LocationGroupModifier" && Number(m.groupID) === SYNCHRONIZER_GROUP).map(m => m.modifiedAttributeID));
+  const drawbacks = [];
+  for (const m of all) {
+    if (m.domain === "itemID" || m.modifyingAttributeID === setID || growing.includes(m.modifyingAttributeID) || hidden.has(m.modifyingAttributeID)) continue;
+    const attr = attrName(m.modifyingAttributeID), target = attrName(m.modifiedAttributeID);
+    const label = TARGET_LABEL[target]?.() ?? camel(target), scope = scopeOf(m);
+    const row = drawbacks.find(r => r.attr === attr) ?? (drawbacks.push({ attr, labels: [], scopes: [] }), drawbacks[drawbacks.length - 1]);
+    if (!row.labels.includes(label)) row.labels.push(label);
+    if (scope && !row.scopes.includes(scope)) row.scopes.push(scope);
+  }
   // What one fitted faction module adds: its rigSet<Faction>Module (1 for every one today).
   const markerName = setAttr?.replace(/Bonus$/, "Module");
   const marker = markerName ? Object.values(TYPES).find(ty => ty?.attrs?.[markerName] != null) : null;
   return {
     faction: String(td.n ?? "").replace(/^(Small|Medium|Large|Capital|X-Large)\s+/, "").replace(/\s+Synchronizer$/, ""),
-    setAttr, perModule: marker?.attrs?.[markerName] ?? 1, drawback,
+    setAttr, perModule: marker?.attrs?.[markerName] ?? 1,
+    drawbacks: drawbacks.map(r => ({ attr: r.attr, label: r.labels.join(", ") + (r.scopes.length ? ` (${r.scopes.join(", ")})` : "") })),
     bonuses: rows.map(r => ({ attr: r.attr, label: r.scopes.length ? `${r.label} (${r.scopes.join(", ")})` : r.label, sign: r.sign })),
     // Everything above, so the page's attribute list can leave them out instead of repeating them.
-    attrs: [setAttr, ...growing.map(attrName), ...all.filter(m => m.func === "LocationGroupModifier" && Number(m.groupID) === SYNCHRONIZER_GROUP).map(m => attrName(m.modifiedAttributeID)), dm && "drawback"].filter(Boolean),
+    attrs: [setAttr, ...growing.map(attrName), ...all.filter(m => m.func === "LocationGroupModifier" && Number(m.groupID) === SYNCHRONIZER_GROUP).map(m => attrName(m.modifiedAttributeID)), ...drawbacks.map(r => r.attr)].filter(Boolean),
   };
 }

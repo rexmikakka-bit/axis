@@ -1649,6 +1649,8 @@ export default {
   "Repair amount": "Объём ремонта",
   "Tracking": "Скорость наведения",
   "Activation cost": "Стоимость активации",
+  "Capacitor recharge time": "Время перезарядки накопителя",
+  "Drone control range": "Дальность управления дронами",
   "Velocity": "Скорость",
   "Cycle time": "Время цикла",
   "Drain amount": "Объём перекачки",
