@@ -82,11 +82,14 @@ export function parsePastedModule(text) {
 /**
  * A parsed module as a fitted slot for `ship`: {secKey, slot} (the slot without an id), or null when
  * the hull has no rack it goes in. Built through buildSlotsFromEFT, so type, default state and
- * charge count come out as an EFT import's do.
+ * charge count come out as an EFT import's do. `subsystems` is the fit's subsystem rack: a T3 cruiser
+ * has no high, mid or low slots until its subsystems give it some, so without them a Loki has no
+ * rack for anything.
  */
-export function pastedSlot(ship, mod) {
+export function pastedSlot(ship, mod, subsystems) {
   if (!ship || !mod?.typeID) return null;
-  const built = buildSlotsFromEFT(ship, [mod]);
+  const subs = Array.isArray(subsystems) ? subsystems.map(x => (x?.typeID ? x : null)) : undefined;
+  const built = buildSlotsFromEFT(ship, [mod], subs);
   for (const secKey of ['high', 'mid', 'low', 'rigs', 'services', 'subsystems']) {
     const hit = (built?.[secKey] ?? []).find(x => x?.typeID === mod.typeID);
     if (!hit) continue;

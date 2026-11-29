@@ -8865,6 +8865,16 @@ Nanofiber Internal Structure II
   const rig = P.pastedSlot(rupture, P.parsePastedModule('Medium Trimark Armor Pump II').mod);
   check('paste', 'a rig: rigs rack, online', `${rig.secKey}|${rig.slot.state}`, 'rigs|online');
   check('paste', '/OFFLINE survives', P.pastedSlot(rupture, P.parsePastedModule('Damage Control II /OFFLINE').mod).slot.state, 'offline');
+  // A T3 cruiser's racks come from its subsystems. Built without them a Loki has no low slots, and a
+  // pasted Gyrostabilizer "doesn't go in any rack this ship has" (a user's Loki, 2026-11-28).
+  {
+    const { buildFitEntry } = await import('./lib/fit-entry.js');
+    const lokiEft = parseEFT('[Loki, x]\n\nLoki Core - Immobility Drivers\nLoki Defensive - Augmented Durability\nLoki Offensive - Projectile Scoping Array\nLoki Propulsion - Intercalated Nanofibers\n');
+    const lokiSubs = buildFitEntry(lokiEft, { id: 1 }).slots.subsystems;
+    const gyro = P.parsePastedModule('Gyrostabilizer II').mod;
+    check('paste', 'Loki with its subsystems: a gyro goes low', P.pastedSlot(lookupShip('Loki'), gyro, lokiSubs)?.secKey ?? 'none', 'low');
+    check('paste', 'subsystem slots still empty: no rack, as before', P.pastedSlot(lookupShip('Loki'), gyro, [])?.secKey ?? 'none', 'none');
+  }
   const web = P.pastedSlot(rupture, text.mod);
   check('paste', 'a roll keeps its mutaplasmid and values in the slot', `${web.secKey}|${web.slot.mutaplasmid}|${web.slot.mutations.maxRange}`, 'mid|47700|14280.6');
   // Copy writes the same text forms, so what is copied pastes back as itself.
