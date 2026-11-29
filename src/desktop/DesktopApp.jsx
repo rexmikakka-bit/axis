@@ -484,7 +484,7 @@ function DesktopApp() {
         flash("loading", t("Reading the roll from EVE…"), 8000);
         try { mod = await resolveItemLink(one.link); } catch (err) { flash("none", t("Couldn't read that item from EVE: {why}", { why: err?.message ?? "" }), 5000); return; }
       }
-      const placed = pastedSlot(sh, mod);
+      const placed = pastedSlot(sh, mod, keysRef.current.s.slots?.subsystems);
       if (!placed) { flash("none", t("{name} doesn't go in any rack this ship has", { name: mod.name }), 4000); return; }
       // The adder takes a browser-style module record; a roll travels as its mutaplasmid + values.
       const rec = { ...moduleByName(mod.name), name: mod.name, typeID: mod.typeID,

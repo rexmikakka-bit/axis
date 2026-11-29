@@ -312,7 +312,7 @@ export function FitTable({ api }) {
           items.notify(t("Reading the roll from EVE…"), 8000);
           try { mod = await resolveItemLink(p.link); } catch (e) { return items.notify(t("Couldn't read that item from EVE: {why}", { why: e?.message ?? "" }), 5000); }
         }
-        paste = pastedSlot(ship, mod);
+        paste = pastedSlot(ship, mod, slots.subsystems);
         if (!paste) return items.notify(t("{name} doesn't go in any rack this ship has", { name: mod.name }));
       }
       const { slot } = paste;
