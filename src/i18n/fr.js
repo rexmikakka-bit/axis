@@ -1713,6 +1713,8 @@ export default {
   "Repair amount": "Quantité réparée",
   "Tracking": "Poursuite",
   "Activation cost": "Coût d'activation",
+  "Capacitor recharge time": "Temps de recharge du capaciteur",
+  "Drone control range": "Portée de contrôle des drones",
   "Velocity": "Vitesse",
   "Cycle time": "Durée de cycle",
   "Drain amount": "Quantité drainée",

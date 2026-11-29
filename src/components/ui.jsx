@@ -1384,7 +1384,7 @@ function SynchronizerBonuses({sync, attrs, eng}) {
         {count != null && <> {t("This fit has {n}.", {n: count})}</>}
       </div>
       {sync.bonuses.map(b => line(b.label, b.sign * val(b.attr), C.rig))}
-      {sync.drawback && line(t("{what} (drawback)", {what: sync.drawback.label}), val(sync.drawback.attr), C.danger)}
+      {sync.drawbacks.map(d => line(t("{what} (drawback)", {what: d.label}), val(d.attr), C.danger))}
     </div>
   );
 }

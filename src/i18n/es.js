@@ -1712,6 +1712,8 @@ export default {
   "Repair amount": "Cantidad reparada",
   "Tracking": "Seguimiento",
   "Activation cost": "Coste de activación",
+  "Capacitor recharge time": "Tiempo de recarga del condensador",
+  "Drone control range": "Alcance de control de drones",
   "Velocity": "Velocidad",
   "Cycle time": "Tiempo de ciclo",
   "Drain amount": "Cantidad drenada",

@@ -9112,6 +9112,16 @@ Nanofiber Internal Structure II
   check('sync', 'Xyston SY-1020, skill at 0: 8%', omen(0, RIG, [SY]).cpuTotal / bareCpu, 0.92, 1e-4);
   check('sync', 'Xyston SY-1020, skill at V: 4%', omen(5, RIG, [SY]).cpuTotal / bareCpu, 0.96, 1e-4);
   check('sync', 'the skill does NOT reduce the faction penalty', `${omen(0).capRechargeMs}/${omen(5).capRechargeMs}`, '1271250/1271250');
+  // The Info page lists every drawback, not only the CPU one: a pirate rig's own penalty is a plain
+  // non-growing modifier, and it was missing from the page.
+  const { synchronizerBonuses } = await import('./lib/synchronizer.js');
+  const drawbacks = (n) => synchronizerBonuses(tid(n)).drawbacks.map(d => `${d.label} ${A(n, d.attr)}`).join(' | ');
+  check('sync', 'Info: a navy rig has only the CPU drawback', drawbacks('Medium Caldari Navy Synchronizer'), 'CPU output -10');
+  check('sync', 'Info: Domination lists its HP penalty, all three layers in one row', drawbacks('Medium Domination Synchronizer'), 'CPU output -10 | Shield HP, Armor HP, Structure HP -30');
+  check('sync', 'Info: Dark Blood lists its cap recharge penalty', drawbacks(RIG), 'CPU output -10 | Capacitor recharge time 200');
+  check('sync', 'Info: True Sansha names the afterburners', drawbacks('Medium True Sansha Synchronizer'), 'CPU output -10 | Activation cost (afterburners) 400');
+  check('sync', 'Info: Dread Guristas lists its drone range penalty', drawbacks('Medium Dread Guristas Synchronizer'), 'CPU output -10 | Drone control range -60');
+  check('sync', 'Info: a drawback never shows as a bonus too', synchronizerBonuses(tid('Medium Domination Synchronizer')).bonuses.some(b => /Penalty|drawback/.test(b.attr)) ? 1 : 0, 0, 0);
   check('sync', 'skill is in the catalog under Rigging, real typeID', `${SKILL_CATALOG.find(e => e.key === 'synchronizationRigging')?.group}/${SKILL_CATALOG.find(e => e.key === 'synchronizationRigging')?.typeID}`, 'Rigging/96100');
   check('sync', 'the ten Xyston implants are in the slot 10 picker', [...IMPLANT_NAME_TO_SLOT].filter(([n, s]) => /'Xyston'/.test(n) && s === 10).length, 10, 0);
   const AR = "Vigilant Tyrannos 'Xyston' Armor Rigging AR-1020";

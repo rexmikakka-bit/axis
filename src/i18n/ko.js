@@ -1647,6 +1647,8 @@ export default {
   "Repair amount": "수리량",
   "Tracking": "트래킹",
   "Activation cost": "활성화 비용",
+  "Capacitor recharge time": "캐패시터 충전 시간",
+  "Drone control range": "드론 제어 거리",
   "Velocity": "속도",
   "Cycle time": "사이클 시간",
   "Drain amount": "흡수량",

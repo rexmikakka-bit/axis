@@ -1642,6 +1642,8 @@ export default {
   "Repair amount": "维修量",
   "Tracking": "跟踪速度",
   "Activation cost": "启动消耗",
+  "Capacitor recharge time": "电容回充时间",
+  "Drone control range": "无人机控制距离",
   "Velocity": "速度",
   "Cycle time": "运转周期",
   "Drain amount": "吸取量",

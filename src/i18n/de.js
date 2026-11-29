@@ -1697,6 +1697,8 @@ export default {
   "Repair amount": "Reparaturmenge",
   "Tracking": "Nachführung",
   "Activation cost": "Aktivierungskosten",
+  "Capacitor recharge time": "Wiederaufladezeit des Energiespeichers",
+  "Drone control range": "Drohnenkontrollreichweite",
   "Velocity": "Geschwindigkeit",
   "Cycle time": "Zykluszeit",
   "Drain amount": "Entzugsmenge",
