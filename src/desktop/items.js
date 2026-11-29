@@ -2,6 +2,7 @@ import { TYPES, tidByName } from "../calc.js";
 import { REAL_MODULE_BROWSER, REAL_STRUCTURE_MODULE_BROWSER, OFF_MARKET_MODULES, REAL_DRONE_BROWSER, FIGHTER_CATALOG,
          DRONE_FLIGHT, droneAddQty, cargoUnitVolume, canLoadCharge, IMPLANT_NAME_TO_SLOT, isBoosterName } from "../lib/core.js";
 import { buildBoosterFromName } from "../components/effects.jsx";
+import { withBooster } from "../lib/booster-slots.js";
 import { t } from "../lib/i18n.js";
 import { applySubsystemSwap, subsystemSwapTarget } from "../lib/fit-ops.js";
 
@@ -120,7 +121,8 @@ export function addImplant(s, item, slot) {
   s.setImplants(prev => (prev ?? []).map(i => i.slot === slot ? { ...i, name: item.name, bonus: null } : i));
 }
 
-export function addBooster(s, name) { s.setBoosters(prev => [...(prev ?? []), buildBoosterFromName(name)]); }
+/** Into its own slot, replacing what is there. */
+export function addBooster(s, name) { s.setBoosters(prev => withBooster(prev, buildBoosterFromName(name))); }
 
 /** As the phone's addItem: a second pick of the same item adds `qty` to its stack. */
 export function addCargo(s, item, qty = 1) {

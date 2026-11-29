@@ -8,6 +8,7 @@ import { buildBoosterFromName } from "./components/effects.jsx";
 import { resolveTabs, MAX_OPEN_TABS, sameTab } from "./lib/fit-tabs.js";
 import { getLoadedFitsDB, persistFitsDB } from "./lib/fits-store.js";
 import { buildFitEntry, emptyImplants } from "./lib/fit-entry.js";
+import { onePerSlot, libraryOnePerSlot } from "./lib/booster-slots.js";
 import { resolvePilotSkills, describeSkillSheet } from "./lib/pilot.js";
 import { buildExternalBursts, buildProjectedEffects } from "./lib/projection.js";
 import { resetScrollMemory } from "./lib/use-scroll-memory.js";
@@ -77,7 +78,7 @@ export function useFitSession({ onFitOpened, notify } = {}) {
   // Fits come from IndexedDB, which main.jsx has already loaded into memory before this renders —
   // getLoadedFitsDB() is a synchronous read of that snapshot, not a fetch. An empty object is a real
   // answer (a user who deleted everything), so only a null/absent store falls back to the seed.
-  const[fitsDB,setFitsDB]=useState(()=>getLoadedFitsDB()??SAVED_FITS_SEED);
+  const[fitsDB,setFitsDB]=useState(()=>libraryOnePerSlot(getLoadedFitsDB())??SAVED_FITS_SEED);
   const[activeFit,setActiveFit]=useState(()=>{try{const s=localStorage.getItem("pyfa-activefit");if(s)return JSON.parse(s);}catch{}return null;});
   const initialFit=(()=>{try{const db=getLoadedFitsDB();const af=JSON.parse(localStorage.getItem("pyfa-activefit")||"null");if(db&&af)return db[af.ship]?.find(f=>f.name===af.fitName)||null;}catch{}return null;})();
   // reconcileRacks, because a saved fit carries the rack sizes it was made with — see core.js. Both
@@ -93,7 +94,7 @@ export function useFitSession({ onFitOpened, notify } = {}) {
   const[tgtProfile,setTgtProfile]=useState({n:"None (0%)",r:[0,0,0,0]});
   const[cargoItems,setCargoItems]=useState(initialFit?.cargo??[]);
   const[implants,setImplants]=useState(initialFit?.implants??emptyImplants());
-  const[boosters,setBoosters]=useState(initialFit?.boosters??[]);
+  const[boosters,setBoosters]=useState(()=>onePerSlot(initialFit?.boosters)??[]);
   const[implantLoadouts,setImplantLoadouts]=useState(()=>{try{return JSON.parse(localStorage.getItem(IMPLANT_LOADOUTS_KEY)??'[]');}catch{return [];}});
   useEffect(()=>{try{localStorage.setItem(IMPLANT_LOADOUTS_KEY,JSON.stringify(implantLoadouts));}catch{}},[implantLoadouts]);
   // Open fit tabs: pointers to fits in fitsDB, restored on launch like browser tabs. Stored as
@@ -314,7 +315,7 @@ export function useFitSession({ onFitOpened, notify } = {}) {
     setFighters(fit?.fighters??[]);
     setCargoItems(fit?.cargo??[]);
     setImplants(fit?.implants??emptyImplants());
-    setBoosters(fit?.boosters??[]);
+    setBoosters(onePerSlot(fit?.boosters)??[]);
     setProjFits(fit?.projFits??[]);
     setCmdFits(fit?.cmdFits??[]);
     onFitOpened?.(keepPage);

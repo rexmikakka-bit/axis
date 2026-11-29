@@ -9649,6 +9649,38 @@ Nanofiber Internal Structure II
   check('subswap', 'an empty slot is found by its index', subsystemSwapTarget([fitted[0], { id: 'e1', type: 'empty' }, fitted[2], fitted[3]], otherDef.typeID, 'Legion').slotId, 'e1');
   check('subswap', 'no subsystem slots: refused', subsystemSwapTarget([], otherDef.typeID, 'Rupture').error ?? 'none', 'hull');
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ONE BOOSTER PER SLOT (lib/booster-slots.js), as in eos HandledBoosterList. Exile and Blue Pill are
+// both slot 1, Drop slot 2.
+// ─────────────────────────────────────────────────────────────────────────────
+{
+  const BS = await import('./lib/booster-slots.js');
+  const { buildFitEntry } = await import('./lib/fit-entry.js');
+  const bst = (name, id, active = true) => ({ id, name, active });
+  const names = (l) => l.map(b => b.name).join('|');
+  const EX = 'Standard Exile Booster', BP = 'Strong Blue Pill Booster', DR = 'Standard Drop Booster';
+  check('boosterslot', 'Exile and Blue Pill share slot 1', [EX, BP].map(n => BS.boosterSlot({ name: n })).join(), '1,1');
+  const two = [bst(EX, 1), bst(DR, 2)];
+  check('boosterslot', 'adding replaces the slot holder', names(BS.withBooster(two, bst(BP, 3))), `${BP}|${DR}`);
+  check('boosterslot', 'an inactive booster still holds its slot', names(BS.withBooster([bst(EX, 1, false)], bst(BP, 3))), BP);
+  check('boosterslot', 'a free slot appends', names(BS.withBooster([bst(EX, 1)], bst(DR, 3))), `${EX}|${DR}`);
+  check('boosterslot', 're-adding the same drug changes nothing', BS.withBooster(two, bst(EX, 9)) === two ? 1 : 0, 1, 0);
+  check('boosterslot', 'deleted boosters never conflict', BS.withBooster([bst('Gone A', 1)], bst('Gone B', 2)).length, 2, 0);
+  const sw = BS.swapBooster([bst(EX, 1, false), bst(DR, 2)], 1, bst(DR, 77));
+  check('boosterslot', 'a swap keeps id and on/off and clears its new slot', sw.map(b => [b.id, b.name, b.active].join(':')).join('|'), `1:${DR}:false`);
+  check('boosterslot', 'saved duplicates: first wins', names(BS.onePerSlot([bst(EX, 1), bst(DR, 2), bst(BP, 3)])), `${EX}|${DR}`);
+  check('boosterslot', 'saved duplicates: on beats off', names(BS.onePerSlot([bst(EX, 1, false), bst(BP, 3)])), BP);
+  check('boosterslot', 'a legal list keeps its identity', BS.onePerSlot(two) === two ? 1 : 0, 1, 0);
+  const lib = { Rifter: [{ id: 1, boosters: [bst(EX, 1), bst(BP, 2)] }], Merlin: [{ id: 1, boosters: two }] };
+  const fixed = BS.libraryOnePerSlot(lib);
+  check('boosterslot', 'the library pass fixes a bad hull', names(fixed.Rifter[0].boosters), EX);
+  check('boosterslot', 'and leaves a good hull untouched', fixed.Merlin === lib.Merlin ? 1 : 0, 1, 0);
+  const p = parseEFT(`[Rifter, x]\n\n\n\n\n${EX}\n${BP}\n${DR}\n`);
+  check('boosterslot', 'EFT carries all three names', p.boosterNames?.length, 3, 0);
+  check('boosterslot', 'an import keeps the first per slot, as pyfa does',
+    names(buildFitEntry(p, { id: 1, buildBooster: n => bst(n, n) }).boosters), `${EX}|${DR}`);
+}
 console.log('\n' + '─'.repeat(72));
 if (failures.length === 0) {
   console.log(`ALL ${passed} REGRESSION CHECKS PASSED`);

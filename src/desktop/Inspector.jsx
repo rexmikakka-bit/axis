@@ -11,6 +11,7 @@ import { applyModUpdate, applyRemove, applySubsystemSwap, variantSwapPatch } fro
 import { peekViewMemory } from "../lib/use-view-memory.js";
 import { ModuleMenu, ModuleInfoTab, MutaplasmidEditor, ItemInfoPanel, TraitsPanel, hasTraits, InfoInWindow } from "../components/ui.jsx";
 import { buildBoosterFromName } from "../components/effects.jsx";
+import { swapBooster } from "../lib/booster-slots.js";
 import { resolveTarget, inspectorTabs, typeTarget, targetKey } from "./inspect.js";
 import { useInspect } from "./inspect-context.jsx";
 import { ContextMenu } from "./ContextMenu.jsx";
@@ -122,7 +123,7 @@ export function InspectorView({ s, ship, cs, target, tab, onTab, only, pinned = 
       else if (editable && target.kind === "module") onSwap = v => updateMod(variantSwapPatch(item, v), { replace: true });
       else if (editable && target.kind === "drone") onSwap = v => setDrone({ name: v.name, typeID: v.typeID, ...variationRoll(v) });
       else if (editable && target.kind === "implant") onSwap = v => s.setImplants(prev => prev.map(i => i.slot === target.slot ? { ...i, name: v.name, bonus: null } : i));
-      else if (editable && target.kind === "booster") onSwap = v => s.setBoosters(bs => (bs ?? []).map(x => x.id === target.id ? { ...buildBoosterFromName(v.name), id: x.id, active: x.active } : x));
+      else if (editable && target.kind === "booster") onSwap = v => s.setBoosters(bs => swapBooster(bs, target.id, buildBoosterFromName(v.name)));
       else if (target.kind === "type" && target.rack && s.activeFit?.ship) { onSwap = v => fitModule(target.rack, moduleByName(v.name) ?? v); swapLabel = t("Fit"); }
       return <DeskVariations typeID={typeID} baseline={item ?? { name, typeID }} fitted={!!item && editable} resourceHeadroom={editable || target.kind === "type" ? headroom : null}
         usedAbyssalIds={target.kind === "module" ? fittedAbyssalIds(s.slots, target.slot) : undefined} onSwap={onSwap} swapLabel={swapLabel} onInspect={showInfo} />;
