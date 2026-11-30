@@ -413,9 +413,35 @@ and inject a phantom bonus.
 
 Wormhole class effects, metaliminal storms and event beacons live in group **920 "Effect Beacon"**
 (category 2, Celestial) — so no `CATS` filter was ever going to admit them; `build-bundle.py` now
-takes the group by ID, like `MODE_GROUP`. CCP ships **no modifierInfo** for any of them, so they
-arrive inert and are driven from `src/data/system-effects.json`, generated from pyfa's ~100
-hand-written handlers by `scripts/build-system-effects.py` and interpreted by `_applyEnvironment()`.
+takes the group by ID, like `MODE_GROUP`. eve.db ships them with **no modifierInfo**, so they
+arrive inert. CCP does publish their modifiers, on ESI's public `/dogma/effects/{id}`:
+`scripts/build-system-effects.mjs` fetches them into `src/data/system-effects.json`, and
+`_applyEnvironment()` runs them through the ordinary `_applyEffect` path with the beacon as the
+source. Stacking penalties therefore come from CCP's `stackable` flags like any other effect's.
+Across every beacon against nine varied fits this matched the old pyfa-derived table exactly, except
+where noted below.
+
+**ESI drops the filter.** A `LocationRequiredSkillModifier`/`OwnerRequiredSkillModifier` arrives
+without its skill and a `LocationGroupModifier` without its group. Those are hand-written for Axis in
+`scripts/system-effect-filters.mjs`, keyed by CCP's effect name with a reason each. Two consequences
+in the engine, both limited to environment effects:
+
+- **`skillTypeIDs`** (an Axis extension): one modifier, several skills, "requires any". The engine
+  matches DIRECT required skills only, so capital repairers need their capital skill listed too, and
+  a Capital Hull Repairer (requires both Repair Systems and Capital Repair Systems) or the Ligature
+  Integrated Analyzer (Hacking and Archaeology) must be hit once, not twice.
+- **An owner-skill modifier from the beacon reaches the loaded charge.** Ordinary owner-skill effects
+  do not: missile skills reach charges through `calc.js`'s hand-applied bonuses, so making this
+  engine-wide would double-apply them. Without it, missile and bomb damage in a Wolf-Rayet do nothing.
+
+**Where Axis and pyfa differ:** the generic dungeon beacons (Electronic/Omni Effect Beacon, effects
+3698 and 3794–3796) are inert in pyfa but defined in CCP's data, so they apply here. The Sansha and
+Drifter incursion effect (4728, `OffensiveDefensiveReduction`) has no modifiers even on ESI; it is
+written out whole in `WHOLE` in the filters file, and its damage reduction is stacking-penalised by
+CCP's attribute rule where pyfa leaves it unpenalised (~1% on a fit with a damage mod).
+
+Warfare-buff beacons (Pochven, insurgencies) carry `warfareBuffNID/Value`; `_applyEnvironment` reads
+them by attribute presence and hands them to calc.js like a command burst.
 
 Stored on the fit as `slots.environment` (a NAME, so it survives a bundle regeneration), which also
 gets persistence and undo for free.
@@ -427,16 +453,15 @@ consumed the un-boosted value — a Lachesis in a C6 Red Giant read 84.2% armor 
 against eos's 92.3.
 
 **The generator must fail loudly, not skip.** An environment effect that quietly does nothing is
-this project's recurring failure mode, so `build-system-effects.py` refuses to write while anything
-is unparsed. Getting to zero needed four passes: attribute-presence filters
-(`'heatDamage' in mod.itemModifiedAttributes`, how every overload effect selects its modules),
-`lambda x: True`, loop-unrolling for `.format()`/f-string attribute names, and a `.format()` arg
-that is itself a call (`damage.capitalize()` — `[^)]*` stops at the inner paren and breaks argument
-splitting entirely). Four effects (3698, 3794–3796, generic NPC "dungeon" beacons) are left inert
-**because pyfa does not implement them either** — matching pyfa is the point.
+this project's recurring failure mode, so `build-system-effects.mjs` refuses to write while any
+filtered modifier matches no rule (or two), any rule matches no modifier, or any skill, group or
+attribute name fails to resolve. Rerun it after an eve.db upgrade: a new beacon effect, or CCP
+renaming one, stops it until the filters file says what the new modifiers apply to.
 
 `check-effect-coverage.mjs` knows about the table, so the ~100 beacon effects do not need to be
 blanket-accepted into the empty-effect baseline; anything the table does not cover still shows up.
+The two warfare-buff effects (100000, 100002) are pyfa's own IDs in eve.db, not CCP effects; they
+are listed under `inert` in the table, and the buffs come off the beacon's attributes instead.
 
 ## ⚠️ Pilot-security bonuses must NOT also sit in `SHIP_MISSILE_DMG`
 

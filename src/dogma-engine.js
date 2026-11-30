@@ -45,7 +45,7 @@
 
 // ─── Data is injected by initEngine() — works in both Vite and Node.js ───────────
 let TYPES = {}, EFFECTS = {}, ATTRS = {};
-let SYSTEM_EFFECTS = {};   // environment (Effect Beacon) ops, injected by initEngine
+let SYSTEM_EFFECTS = {};   // environment (Effect Beacon) modifierInfo from ESI, injected by initEngine
 let AID = {}, TYPE_BY_NAME = {};
 
 export function initEngine(types, effects, attrs, systemEffects) {
@@ -717,9 +717,9 @@ export class Fit {
   }
   // ENVIRONMENT — the system the fit is sitting in: a wormhole class effect, a metaliminal storm,
   // an event beacon ("Effect Beacon", group 920). Not something you fit; it is the dogma carrier
-  // for the system's modifiers, projected onto everything in it. CCP ships no modifierInfo for
-  // these, so they arrive inert and are driven from src/data/system-effects.json — see
-  // _applyEnvironment() and scripts/build-system-effects.py.
+  // for the system's modifiers, projected onto everything in it. eve.db ships these with no
+  // modifierInfo; CCP publishes them on ESI, and src/data/system-effects.json carries them — see
+  // _applyEnvironment() and scripts/build-system-effects.mjs.
   setEnvironment(typeID) {
     this._environment = typeID ? new DogmaItem(typeID) : null;
     return this._environment;
@@ -1013,11 +1013,6 @@ export class Fit {
 
   }
 
-  // Environment effects are data-driven from SYSTEM_EFFECTS (generated from pyfa's hand-written
-  // handlers — see scripts/build-system-effects.py). Each op reads one attribute off the beacon and
-  // applies it to the ship, or to modules/charges/drones filtered by required skill, group, or
-  // simply carrying a given attribute (which is how the overload effects select overloadable
-  // modules).
   // Implant sets (Snake, Genolution, Thukker, Blood Raider, ORE, Mordu's, warp-speed) each carry an
   // `implantSet*` multiplier attribute. pyfa's set effects are `filteredItemMultiply` over the other
   // implants' BONUS attributes — `cpuOutputBonus2 *= implantSetChristmas` — and never touch the ship.
@@ -1082,51 +1077,24 @@ export class Fit {
     }
   }
 
+  // Environment effects: CCP's own modifiers, from ESI (src/data/system-effects.json, written by
+  // scripts/build-system-effects.mjs), run through the ordinary modifier path with the beacon as the
+  // source. So stacking penalties come from the modified attribute's `stackable` flag, as for every
+  // other effect.
   _applyEnvironment() {
     const env = this._environment;
     if (!env) return;
-    const OP = { mul: 4, boost: 6, inc: 2 };   // PostMul / PostPercent / ModAdd
-    const source = _trace ? { name: env._td?.n ?? 'System effect', kind: 'env' } : null;
     for (const eid of (env.effectIDs ?? [])) {
-      for (const op of (SYSTEM_EFFECTS[eid] ?? SYSTEM_EFFECTS[String(eid)] ?? [])) {
-        // Warfare-buff beacons (Pochven, insurgency) hand buffs to the fit like a command burst.
-        // calc.js owns that machinery, so record them and let it read them back out.
-        if (op.t === 'buff') {
-          for (let i = 1; i <= (op.n ?? 4); i++) {
-            const id = env.get(`warfareBuff${i}ID`), val = env.get(`warfareBuff${i}Value`);
-            if (id && val) (this._envBuffs ??= []).push({ buffID: Math.round(id), value: val });
-          }
-          continue;
-        }
-        const val = env.get(op.s);
-        if (val == null || !Number.isFinite(val)) continue;
-        // A multiplier of exactly 1 or a bonus of 0 is a no-op; skip so it cannot occupy a
-        // stacking slot that a real modifier should have had.
-        if ((op.op === 'mul' && val === 1) || (op.op !== 'mul' && val === 0)) continue;
-        const aid = AID[op.a];
-        if (aid == null) continue;
-        const direct = !op.p;                  // p = stacking-penalised
-        const match = (item) => {
-          const f = op.f;
-          if (!f) return true;
-          if (f.skill) return f.skill.some(sk => item.requiresSkill(sk));
-          if (f.group) return f.group.includes(item.groupName);
-          if (f.hasAttr) return f.hasAttr in (item._td?.a ?? {});
-          return false;
-        };
-        if (op.t === 'ship') { this.ship.attrs.applyMod(aid, OP[op.op], val, direct, null, source); continue; }
-        const coll = op.t === 'drones' ? this._drones : this._modules;
-        for (const it of coll) {
-          if (op.t === 'charges') {
-            // filtered on the CHARGE, applied to the CHARGE
-            if (it._charge && match(it._charge)) it._charge.attrs.applyMod(aid, OP[op.op], val, direct, null, source);
-          } else if (match(it)) {
-            it.attrs.applyMod(aid, OP[op.op], val, direct, null, source);
-          }
-        }
-        // 'fighters' ops are dropped here on purpose: the engine has no fighter collection —
-        // calc.js computes fighters from raw type data — so there is nothing to modify.
-      }
+      const m = SYSTEM_EFFECTS[eid] ?? SYSTEM_EFFECTS[String(eid)];
+      if (m) this._applyEffect(eid, env, null, false, m);
+    }
+    // Warfare-buff beacons (Pochven, insurgencies) carry warfareBuffNID/Value, handed to the fit like
+    // a command burst. calc.js owns that machinery, so record them and let it read them back out.
+    // Read by attribute PRESENCE: getBase() would give a beacon without one the attribute's default.
+    for (let i = 1; i <= 4; i++) {
+      if (!(`warfareBuff${i}ID` in (env._td?.a ?? {}))) continue;
+      const id = env.get(`warfareBuff${i}ID`), val = env.get(`warfareBuff${i}Value`);
+      if (id && val) (this._envBuffs ??= []).push({ buffID: Math.round(id), value: val });
     }
   }
 
@@ -1142,6 +1110,7 @@ export class Fit {
     if (skillLevel != null) return { name, kind: 'skill', level: skillLevel };
     if (src === this.ship) return { name, kind: 'hull' };
     if (src === this._shipMode) return { name, kind: 'mode' };
+    if (src === this._environment) return { name, kind: 'env' };
     if (this._boosterSet?.has(src)) return { name, kind: 'booster' };
     if (this._implants.includes(src)) return { name, kind: 'implant' };
     if (this._subsystems.includes(src)) return { name, kind: 'subsystem' };
@@ -1150,8 +1119,10 @@ export class Fit {
   }
 
   // ── Internal: apply one effect from a source item ───────────────────────────
-  _applyEffect(eid, src, skillLevel = null, direct = false) {
-    const edata = EFFECTS[eid];
+  // `mods` stands in for the effect's modifierInfo when it comes from elsewhere (an environment
+  // effect's, from ESI): applied whatever the source's state, as a system effect always is.
+  _applyEffect(eid, src, skillLevel = null, direct = false, mods = null) {
+    const edata = mods ? { c: 1, m: mods } : EFFECTS[eid];
     if (!edata) return;
 
     // Check if effect is active for this item's state. OFFLINE_STATE_EFFECTS are exempt: eos runs
@@ -1178,7 +1149,7 @@ export class Fit {
       const { func, domain: _rawDomain, operation: op,
               modifiedAttributeID: dstAttr,
               modifyingAttributeID: srcAttr,
-              groupID, skillID: _skillID, skillTypeID, typeID: filterTypeID } = mod;
+              groupID, skillID: _skillID, skillTypeID, skillTypeIDs, typeID: filterTypeID } = mod;
       const domain = (_rawDomain === 'structureID' && _isStructureFit) ? 'shipID' : _rawDomain;
       // CCP uses 'skillTypeID' for the required skill filter (not 'skillID')
       const skillID = skillTypeID ?? _skillID;
@@ -1382,17 +1353,34 @@ export class Fit {
         // The skillTypeID here is purely a module filter, NOT a level multiplier.
         // Role bonuses (e.g. roleBonusCommandBurstAoERange=50) have no such scaling skill.
         if (domain === 'shipID') {
-          const skill = skillID != null ? (TYPES[skillID]?.n ?? '') : '';
+          // skillTypeIDs: several skills on one modifier, read as "requires any", so an item that
+          // requires two is hit once. Only environment effects carry it (scripts/build-system-effects.mjs).
+          const skills = skillTypeIDs ? skillTypeIDs.map(id => TYPES[id]?.n ?? '') : [skillID != null ? (TYPES[skillID]?.n ?? '') : ''];
+          const req = (it) => skills.some(s => it.requiresSkill(s));
           for (const m of this._modules) {
-            if (m.requiresSkill(skill)) m.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, pg, source);
+            if (req(m)) m.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, pg, source);
           }
           // Loaded charges (missile ammo) require missile skills; ship/subsystem damage bonuses
           // (e.g. Legion Offensive → emDamage on Light Missiles) filter on those skills and must
           // reach the charge's damage attributes.
           for (const m of this._modules) {
-            if (m._charge && m._charge.requiresSkill(skill)) m._charge.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, pg, source);
+            if (m._charge && req(m._charge)) m._charge.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, pg, source);
           }
         }
+      } else if (func === 'OwnerRequiredSkillModifier' && skillTypeIDs) {
+        // An environment effect's several skills ("requires any", as above), each keeping the
+        // drones-only rule of the single-skill branch below.
+        skillTypeIDs.forEach((sid, i) => {
+          const name = TYPES[sid]?.n ?? '', dronesOnly = TYPES[sid]?.gn === 'Drones';
+          // An item requiring an earlier skill in the list was already hit by it.
+          const earlier = skillTypeIDs.slice(0, i).map(x => TYPES[x]?.n ?? '');
+          const first = (it) => it.requiresSkill(name) && !earlier.some(s => it.requiresSkill(s));
+          if (!dronesOnly) for (const m of this._modules) {
+            if (first(m)) m.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
+            if (src === this._environment && m._charge && first(m._charge)) m._charge.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
+          }
+          for (const d of this._drones) if (first(d)) d.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
+        });
       } else if (func === 'OwnerRequiredSkillModifier') {
         // Skill/implant/booster → owned items (modules AND drones/fighters) requiring a skill.
         // The target filter is the modifier's skillTypeID (e.g. Drone Interfacing scales
@@ -1415,6 +1403,10 @@ export class Fit {
           const dronesOnly  = TYPES[skillTypeID]?.gn === 'Drones';
           if (!dronesOnly) for (const m of this._modules) {
             if (m.requiresSkill(skillName)) m.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
+            // An environment effect also reaches the loaded CHARGE, as an owner-skill modifier does in
+            // game (missile damage in a Wolf-Rayet, a bomb in a storm). Ordinary skill effects reach
+            // charges through calc.js's hand-applied missile bonuses instead, so this is the beacon's alone.
+            if (src === this._environment && m._charge?.requiresSkill(skillName)) m._charge.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
           }
           for (const d of this._drones) {
             if (d.requiresSkill(skillName)) d.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);

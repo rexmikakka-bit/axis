@@ -33,8 +33,8 @@ const BASELINE = join(ROOT, 'scripts', 'effect-coverage-baseline.json');
 
 const T = JSON.parse(readFileSync(join(ROOT, 'src/data/dogma-types.json'), 'utf8'));
 const E = JSON.parse(readFileSync(join(ROOT, 'src/data/dogma-effects.json'), 'utf8'));
-// Environment effects (Effect Beacon, group 920) carry no modifierInfo from CCP and are instead
-// implemented from a generated table — see scripts/build-system-effects.py. They are empty in the
+// Environment effects (Effect Beacon, group 920) carry no modifierInfo in eve.db and are instead
+// run from CCP's ESI modifiers — see scripts/build-system-effects.mjs. They are empty in the
 // bundle but are NOT no-ops, so exclude the ones we actually handle. The handful the table does not
 // cover stay in the baseline, which is the point: those ARE silent no-ops and should stay visible.
 let SYSFX = new Set();

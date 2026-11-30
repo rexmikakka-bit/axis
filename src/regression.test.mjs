@@ -1984,10 +1984,11 @@ function check(group, label, actual, expected, tol = 0.005) {
 // ─────────────────────────────────────────────────────────────────────────────
 // 12h. ENVIRONMENT EFFECTS — the system a fit is sitting in.
 //
-// Wormhole class effects and metaliminal storms ("Effect Beacon", group 920). CCP ships no
-// modifierInfo for any of them, so they are hand-coded in pyfa and transcribed into
-// src/data/system-effects.json by scripts/build-system-effects.py; dogma-engine.js interprets the
-// table. This was the last thing the oracle could not model — 13 saved fits used to be skipped.
+// Wormhole class effects and metaliminal storms ("Effect Beacon", group 920). eve.db ships them with
+// no modifierInfo; CCP publishes the modifiers on ESI, minus each one's skill/group filter, which is
+// hand-written for Axis (scripts/system-effect-filters.mjs). scripts/build-system-effects.mjs writes
+// both to src/data/system-effects.json and the engine runs them as ordinary modifiers. The eos numbers
+// below held unchanged across the move from the old pyfa-derived table.
 //
 // ORDER MATTERS: pyfa marks these runTime='early', so they run BEFORE module effects. The overload
 // effects boost attributes (overloadHardeningBonus and friends) that a module's own overload effect
@@ -2041,6 +2042,37 @@ function check(group, label, actual, expected, tol = 0.005) {
       return t && (t.e ?? []).some((e) => SYSTEM_EFFECTS[e] || SYSTEM_EFFECTS[String(e)]);
     }).length;
   check('env', 'common systems have handlers', covered, 8, 0);
+
+  // ESI drops a filtered modifier's skill or group; the generator fills it from the hand-written
+  // filters. A filtered modifier without one matches nothing, so a gap would be a silent no-op.
+  const unfiltered = Object.entries(SYSTEM_EFFECTS).flatMap(([id, ms]) => ms.filter((m) =>
+    (m.func === 'LocationGroupModifier' && m.groupID == null) ||
+    (/RequiredSkillModifier$/.test(m.func) && m.skillTypeID == null && !m.skillTypeIDs?.length)).map(() => id));
+  check('env', 'every filtered modifier has its skill or group', unfiltered.length, 0, 0);
+
+  // An OWNER-skill modifier from the beacon reaches the loaded charge: light missiles are small
+  // weapons, x3 in a C6 Wolf-Rayet (the old table's number). Ordinary owner-skill effects do not
+  // touch charges (calc.js applies missile skills by hand), so this path is the beacon's alone.
+  const caracal = { typeID: tid('Caracal'), name: 'Caracal' };
+  const lml = { high: [M('Rapid Light Missile Launcher II', 'active', 'Scourge Light Missile')], mid: [], low: [], rigs: [] };
+  const cNone = calcFitStats(caracal, { ...lml, environment: null }, [], null, {}).weaponDps.total;
+  check('env', 'Wolf-Rayet: light missile DPS x3 (through the charge)',
+    calcFitStats(caracal, { ...lml, environment: 'Class 6 Wolf Rayet Effects' }, [], null, {}).weaponDps.total / cNone, 3, 1e-9);
+
+  // The generic Electronic Effect Beacon (effect 3698): pyfa leaves it inert, CCP's data defines it,
+  // and Axis applies CCP's numbers. Its maxTargetRangeBonus is -75: lock range x0.25.
+  check('env', 'Electronic Effect Beacon: lock range x0.25 (CCP data; pyfa inert)',
+    inSystem('Electronic Effect Beacon').targetRange / none.targetRange, 0.25, 0.01);
+
+  // Warfare-buff beacons are read off their warfareBuffNID/Value attributes, not a pyfa effect ID.
+  {
+    const { Fit } = await import('./dogma-engine-init.js');
+    const f = new Fit(tid('Rifter'));
+    f.setEnvironment(tid('Triglavian Minor Victory'));
+    f.calculate();
+    check('env', 'Triglavian Minor Victory: its three buffs, off its own attributes',
+      (f._envBuffs ?? []).map((b) => `${b.buffID}:${b.value}`).join(' '), '2534:-50 2538:15 2539:15');
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
