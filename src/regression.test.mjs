@@ -8985,6 +8985,19 @@ Nanofiber Internal Structure II
   const chip = buildProjected([], projFits, fitsDB, () => null, pe).incoming[0]?.effects.find(e => e.name === 'Stasis Webifier')?.eff;
   check('snap', 'Incoming chip shows the web as it lands (raw x resistance)', chip, `−${(90 * pe.ewarResist.web).toFixed(0)}% speed`);
   check('snap', '...which is what the app stacks', 1 + (-90 * pe.ewarResist.web) / 100, pe.webMult, 1e-9);
+  // Generic links (lib/command-links.js) have no fit behind them, so the Links list looked one up,
+  // found nothing and dropped them: a fit flown on Max Links printed no Links at all.
+  {
+    const CL = await import('./lib/command-links.js');
+    const lk = buildProjected([CL.makeLink('skirmish_evasive', 5, true)], [], {}, () => null).links;
+    check('snap', 'a generic link is listed', lk.length, 1, 0);
+    check('snap', '...named, marked generic, with its strength', `${lk[0]?.fitName}|${lk[0]?.hull}|${lk[0]?.warfare}`, 'Skirmish · Evasive Maneuvers|Generic link|5%/lvl + Mindlink');
+    // -6 x 1.5 x 1.25 x 1.25 x 1.25 = -17.58: one chip per buff, at the value the fit is boosted by.
+    check('snap', '...one chip per buff, at the applied value', lk[0]?.bursts.map(b => `${b.name} ${b.pct}`).join(' | '), 'Signature radius -17.6% | Agility -17.6%');
+    check('snap', 'a link switched off is not listed', buildProjected([{ ...CL.makeLink('armor_all', 5, false), active: false }], [], {}, () => null).links.length, 0, 0);
+    const es = buildProjected([CL.makeLink('info_superiority', 0, false)], [], {}, () => null).links[0]?.bursts[0]?.pct;
+    check('snap', 'Electronic Superiority is a percentage, not m/s', es, '+16.9%');
+  }
   const opts = fitStatsOptions({ projectedEffects: pe, slots });
   const card = calcFitStats(ceno, slots, [], SKILLS_ALL_V, opts), bare = calcFitStats(ceno, slots, [], SKILLS_ALL_V, fitStatsOptions({ slots }));
   // speedFactor's CCP floor (minAttributeID -> speedFactorFloor, -99). A max-rolled abyssal web

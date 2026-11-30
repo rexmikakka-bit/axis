@@ -1128,7 +1128,8 @@ const FIGHTER_CATALOG={"Light":{"Amarr":[{"name":"Equite I","tier":"T1","typeID"
 
 // ── Target profile stats for graph ────────────────────────────────
 // Display units for warfare buff types (buffID → unit suffix). Most are percentages.
-const WARFARE_BUFF_UNIT={3:" GJ/s",17:" m/s"};
+// Buff 17 is Electronic Superiority, a percentage on EWAR modules (calc.js WARFARE_BUFFS), not a speed.
+const WARFARE_BUFF_UNIT={3:" GJ/s"};
 
 // ═══ SDE DATA BUILDERS ═══════════════════════════════════════════
 function buildMGChildren(){
