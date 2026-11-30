@@ -4,6 +4,7 @@ import { computeCommandBursts, calcRangeFactor, tidByName } from "../calc.js";
 import { WARFARE_BUFF_UNIT } from "./core.js";
 import { projectedFitEffects, projectedSource } from "./projection.js";
 import { isProjectedModule } from "./projected-modules.js";
+import { isLink, linkBursts, linkLabel, strengthLabel, BUFF_NAMES } from "./command-links.js";
 import { t } from "./i18n.js";
 
 // ── projected effects (Links + Incoming) ─────────────────────────────────────────
@@ -19,7 +20,7 @@ function warfareFamily(buffID, chargeName = "") {
   return "Skirmish Warfare";
 }
 // Buff value already includes skill/mindlink/ship bonuses (read from the calculated fit).
-// Most buffs are percentages; buffIDs 3 (cap) and 17 (speed) are absolute — WARFARE_BUFF_UNIT.
+// Most buffs are percentages; the absolute ones carry their unit in WARFARE_BUFF_UNIT.
 function fmtBuff(buffID, value) {
   const unit = WARFARE_BUFF_UNIT[buffID];
   const v = Math.round(value * 10) / 10;
@@ -42,6 +43,14 @@ export function buildProjected(cmdFits, projFits, fitsDB, sourceSkills, pe = nul
     // `active` is opt-OUT — undefined counts as on, so fits saved before the toggle existed keep
     // applying. Must match App.jsx's `===false` test exactly, or the card and the fit disagree.
     if (cf.active === false) continue;
+    // A generic link (lib/command-links.js) has no fit behind it: one chip per buff, named as the
+    // Effects tab names it, with its strength where a command fit shows its warfare family.
+    if (isLink(cf)) {
+      const bursts = linkBursts(cf);
+      if (bursts.length) links.push({ fitName: linkLabel(cf), hull: t("Generic link"), warfare: strengthLabel(cf, t("Mindlink")),
+        bursts: bursts.map((b) => ({ name: t(BUFF_NAMES[b.buffID] ?? "Command burst"), pct: fmtBuff(b.buffID, b.value) })) });
+      continue;
+    }
     const fit = fitsDB?.[cf.ship]?.find((f) => f.name === cf.fitName);
     if (!fit) continue;
     let bursts = [];
