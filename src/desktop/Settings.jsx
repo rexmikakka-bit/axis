@@ -577,7 +577,7 @@ function EsiWebSection() {
 }
 
 function AboutSection() {
-  const [before, after] = t("Fitting calculations are validated against {pyfa}, and its environment-effect data is used with thanks. pyfa is licensed GPLv3.").split("{pyfa}");
+  const [before, after] = t("Fitting calculations are validated against {pyfa}, and the game data is built from the copy pyfa packages. pyfa is licensed GPLv3.").split("{pyfa}");
   return (
     <>
       <Heading first>{t("About Axis")}</Heading>

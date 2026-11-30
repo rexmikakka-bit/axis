@@ -7,8 +7,6 @@ Axis is a free ship-fitting calculator for EVE Online, available on iOS and Andr
 
 Android installation may require permission to install apps from outside the Play Store.
 
-Axis was previously called Vis Viva. The repository still uses the original name.
-
 Axis is built with substantial help from AI coding tools, including Claude and OpenAI Codex. AI is part of the development process; the app's fitting calculations run locally using its bundled engine and game data.
 
 ## Guide
@@ -83,7 +81,7 @@ export can use previously resolved station information offline; unresolved links
 
 Axis implements EVE's dogma attribute and effect system in JavaScript, including stacking penalties, hull and subsystem bonuses, implant sets, command bursts, environment effects, and overheating.
 
-[pyfa](https://github.com/pyfa-org/Pyfa) v2.69.0, using EVE client build 3532181, is the calculation reference. Discrepancies are investigated against pyfa before changing expected results.
+[pyfa](https://github.com/pyfa-org/Pyfa) master b79cd90, using EVE client build 3687575, is the calculation reference. Discrepancies are investigated against pyfa before changing expected results.
 
 The regression suite includes fit values checked manually against pyfa and through its `eos` engine, as well as checks for fitting rules and application behavior. Automated validation also checks imports, translations, production builds, and offline dependencies.
 
@@ -106,20 +104,20 @@ npm run verify
 
 ## Credits and data sources
 
-### pyfa
-
-[pyfa](https://github.com/pyfa-org/Pyfa), licensed under GPLv3, is Axis's calculation reference and the source for part of its environment-effect data.
-
-Fenris Creations does not publish `modifierInfo` for Effect Beacon environment effects (group 920), including wormhole class effects, metaliminal storms, and event beacons. Axis generates `src/data/system-effects.json` from pyfa's handwritten handlers using `scripts/build-system-effects.py`.
-
-The generated file contains mappings of effect IDs, targets, operations, and attributes. It uses Fenris Creations' attribute names and contains no pyfa source code, comments, or effect magnitudes; values are read from game data at runtime. Approximately 42% of the mappings follow the attribute naming conventions. The remaining mappings reflect work by pyfa's authors.
-
-pyfa itself is not redistributed in the repository or app. This use of the derived data has not been cleared with pyfa's maintainers. Maintainers who would prefer it removed can open an issue, and it will be removed.
-
 ### EVE Online
 
-EVE Online and related materials are the intellectual property of Fenris Creations. Axis is a free, unofficial fan tool and is not affiliated with or endorsed by Fenris Creations. Static game data is used under Fenris Creations' developer terms.
+EVE Online and related materials are the intellectual property of Fenris Creations. Axis is a free, unofficial fan tool and is not affiliated with or endorsed by Fenris Creations. Game data and art are used under Fenris Creations' developer terms.
+
+### Game data
+
+Item, attribute and effect data is Fenris Creations' static data, taken from the packaged copy pyfa distributes (`eve.db`) and the static data dump in pyfa's repository. Ship and item art comes from Fenris Creations' image server and is bundled so the app works offline.
+
+The static data has no modifiers for environment effects (Effect Beacons: wormhole class effects, metaliminal storms and event beacons). Axis takes them from Fenris Creations' public ESI instead (`/dogma/effects`). ESI leaves out which skill or module group a filtered modifier applies to; those filters are written for Axis in `scripts/system-effect-filters.mjs`, keyed by the effect's own name. So is the incursion system effect, which ESI does not describe at all. `scripts/build-system-effects.mjs` combines the two into `src/data/system-effects.json`.
+
+### pyfa
+
+[pyfa](https://github.com/pyfa-org/Pyfa), licensed under GPLv3, is Axis's calculation reference: the regression suite's expected results are checked against it and its `eos` engine. pyfa itself is not redistributed in the repository or the app.
 
 ### Market data
 
-Optional market prices are provided by [Fuzzwork](https://market.fuzzwork.co.uk/) and [ceve-market](https://www.ceve-market.org/).
+Optional market prices are provided by [Fuzzwork](https://market.fuzzwork.co.uk/) and [ceve-market](https://www.ceve-market.org/). Public abyssal module listings come from [MutaMarket](https://mutamarket.com).
