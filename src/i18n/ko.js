@@ -277,7 +277,7 @@ export default {
   "Fits saved": "피팅을 저장했습니다",
   "Fitted": "장착됨",
   "Fitting": "피팅",
-  "Fitting calculations are validated against {pyfa}, and its environment-effect data is used with thanks. pyfa is licensed GPLv3.": "피팅 계산은 {pyfa}와 대조해 검증하며, 해당 프로젝트의 환경 효과 데이터를 감사히 사용하고 있습니다. pyfa는 GPLv3 라이선스입니다.",
+  "Fitting calculations are validated against {pyfa}, and the game data is built from the copy pyfa packages. pyfa is licensed GPLv3.": "피팅 계산은 {pyfa}와 대조해 검증하며, 게임 데이터는 pyfa에 포함된 사본으로 만들었습니다. pyfa는 GPLv3 라이선스입니다.",
   "Fitting has no ship type": "피팅에 함선 타입이 없습니다",
   "Flight Vectors": "비행 벡터",
   "For active fit": "활성 피팅용",

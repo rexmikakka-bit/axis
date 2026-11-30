@@ -276,7 +276,7 @@ export default {
   "Fits saved": "装配已保存",
   "Fitted": "已装配",
   "Fitting": "装配",
-  "Fitting calculations are validated against {pyfa}, and its environment-effect data is used with thanks. pyfa is licensed GPLv3.": "装配计算结果以 {pyfa} 为基准校验，并使用了其环境效应数据，特此致谢。pyfa 采用 GPLv3 许可。",
+  "Fitting calculations are validated against {pyfa}, and the game data is built from the copy pyfa packages. pyfa is licensed GPLv3.": "装配计算结果以 {pyfa} 为基准校验，游戏数据取自 pyfa 附带的副本。pyfa 采用 GPLv3 许可。",
   "Fitting has no ship type": "该装配没有舰船类型",
   "Flight Vectors": "飞行矢量",
   "For active fit": "当前装配适用",

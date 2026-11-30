@@ -286,8 +286,8 @@ export default {
   "Fits saved": "Fittings guardados",
   "Fitted": "Equipado",
   "Fitting": "Fitting",
-  "Fitting calculations are validated against {pyfa}, and its environment-effect data is used with thanks. pyfa is licensed GPLv3.":
-    "Los cálculos de fitting se validan frente a {pyfa}, y sus datos de efectos de entorno se usan con agradecimiento. pyfa se distribuye bajo licencia GPLv3.",
+  "Fitting calculations are validated against {pyfa}, and the game data is built from the copy pyfa packages. pyfa is licensed GPLv3.":
+    "Los cálculos de fitting se validan frente a {pyfa}, y los datos del juego se generan a partir de la copia que distribuye pyfa. pyfa se distribuye bajo licencia GPLv3.",
   "Fitting has no ship type": "El fitting no tiene tipo de nave",
   "Flight Vectors": "Vectores de vuelo",
   "For active fit": "Del fitting activo",

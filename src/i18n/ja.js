@@ -278,7 +278,7 @@ export default {
   "Fits saved": "フィットを保存しました",
   "Fitted": "装備中",
   "Fitting": "フィッティング",
-  "Fitting calculations are validated against {pyfa}, and its environment-effect data is used with thanks. pyfa is licensed GPLv3.": "フィッティングの計算は {pyfa} と照合して検証しており、その環境効果データを感謝とともに利用しています。pyfa のライセンスは GPLv3 です。",
+  "Fitting calculations are validated against {pyfa}, and the game data is built from the copy pyfa packages. pyfa is licensed GPLv3.": "フィッティングの計算は {pyfa} と照合して検証しており、ゲームデータは pyfa に同梱されたものから作成しています。pyfa のライセンスは GPLv3 です。",
   "Fitting has no ship type": "フィッティングに艦船タイプがありません",
   "Flight Vectors": "飛行ベクトル",
   "For active fit": "アクティブなフィット用",

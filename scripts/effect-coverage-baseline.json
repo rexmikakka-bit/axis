@@ -1,8 +1,8 @@
 {
   "_comment": "Snapshot of empty-modifier effects present on fittable types. See check-effect-coverage.mjs. The GATE compares only the set of effect IDs; `c`/`n`/`ex` are informational. Regenerate with: node scripts/check-effect-coverage.mjs --update",
-  "clientBuild": "3532181",
-  "generatedAt": "2026-09-23",
-  "count": 174,
+  "clientBuild": "3687575",
+  "generatedAt": "2026-11-30",
+  "count": 172,
   "effects": {
     "4": {
       "c": 1,
@@ -33,7 +33,7 @@
     },
     "11": {
       "c": 0,
-      "n": 1033,
+      "n": 1035,
       "ex": [
         "'Basic' Capacitor Power Relay",
         "'Basic' Shield Flux Coil",
@@ -42,7 +42,7 @@
     },
     "12": {
       "c": 0,
-      "n": 1419,
+      "n": 1429,
       "ex": [
         "'Micro' Remote Shield Booster",
         "Gatling Pulse Laser I",
@@ -51,7 +51,7 @@
     },
     "13": {
       "c": 0,
-      "n": 933,
+      "n": 941,
       "ex": [
         "Small Shield Extender I",
         "Small Shield Extender II",
@@ -60,7 +60,7 @@
     },
     "16": {
       "c": 1,
-      "n": 3402,
+      "n": 3422,
       "ex": [
         "Small Shield Extender I",
         "Small Shield Extender II",
@@ -123,7 +123,7 @@
     },
     "42": {
       "c": 0,
-      "n": 668,
+      "n": 669,
       "ex": [
         "Gatling Pulse Laser I",
         "Dual Light Pulse Laser I",
@@ -335,7 +335,7 @@
     },
     "2663": {
       "c": 0,
-      "n": 921,
+      "n": 948,
       "ex": [
         "Medium Processor Overclocking Unit I",
         "Large Processor Overclocking Unit I",
@@ -353,7 +353,7 @@
     },
     "2757": {
       "c": 2,
-      "n": 3,
+      "n": 5,
       "ex": [
         "Salvager I",
         "Civilian Salvager",
@@ -367,14 +367,6 @@
         "Concussion Bomb",
         "Scorch Bomb",
         "Shrapnel Bomb"
-      ]
-    },
-    "3698": {
-      "c": 0,
-      "n": 2,
-      "ex": [
-        "Electronic Effect Beacon",
-        "Omni Effect Beacon"
       ]
     },
     "3772": {
@@ -411,27 +403,6 @@
         "Core Scanner Probe I",
         "Combat Scanner Probe I",
         "Sisters Combat Scanner Probe"
-      ]
-    },
-    "3794": {
-      "c": 0,
-      "n": 1,
-      "ex": [
-        "Omni Effect Beacon"
-      ]
-    },
-    "3795": {
-      "c": 0,
-      "n": 1,
-      "ex": [
-        "Omni Effect Beacon"
-      ]
-    },
-    "3796": {
-      "c": 0,
-      "n": 1,
-      "ex": [
-        "Omni Effect Beacon"
       ]
     },
     "4489": {
@@ -535,7 +506,7 @@
     },
     "6187": {
       "c": 2,
-      "n": 57,
+      "n": 58,
       "ex": [
         "Small Energy Neutralizer I",
         "Small Infectious Scoped Energy Neutralizer",
@@ -544,7 +515,7 @@
     },
     "6188": {
       "c": 2,
-      "n": 45,
+      "n": 49,
       "ex": [
         "CONCORD Capital Remote Armor Repairer",
         "Small Remote Armor Repairer I",
@@ -553,7 +524,7 @@
     },
     "6197": {
       "c": 2,
-      "n": 58,
+      "n": 59,
       "ex": [
         "Small Energy Nosferatu I",
         "Small Knave Scoped Energy Nosferatu",
@@ -632,7 +603,7 @@
     },
     "6426": {
       "c": 2,
-      "n": 27,
+      "n": 28,
       "ex": [
         "Stasis Webifier I",
         "Stasis Webifier II",
@@ -1115,7 +1086,7 @@
     },
     "6995": {
       "c": 2,
-      "n": 20,
+      "n": 21,
       "ex": [
         "Light Entropic Disintegrator I",
         "Heavy Entropic Disintegrator I",
@@ -1234,8 +1205,8 @@
       "n": 12,
       "ex": [
         "Imperial Electronics Booster I",
-        "State Electronics Booster I",
-        "Federation Electronics Booster I"
+        "Imperial Electronics Booster II",
+        "Imperial Electronics Booster III"
       ]
     },
     "12821": {
@@ -1261,8 +1232,8 @@
       "n": 9,
       "ex": [
         "State Defense Booster I",
-        "Federation Defense Booster I",
-        "Republic Defense Booster I"
+        "State Defense Booster II",
+        "State Defense Booster III"
       ]
     },
     "12824": {
@@ -1270,8 +1241,8 @@
       "n": 9,
       "ex": [
         "Imperial Defense Booster I",
-        "State Defense Booster I",
-        "Federation Defense Booster I"
+        "Imperial Defense Booster II",
+        "Imperial Defense Booster III"
       ]
     },
     "12825": {
@@ -1285,11 +1256,11 @@
     },
     "12826": {
       "c": 0,
-      "n": 12,
+      "n": 13,
       "ex": [
+        "SARO Forensic Booster",
         "Imperial Defense Booster I",
-        "State Defense Booster I",
-        "Federation Defense Booster I"
+        "Imperial Defense Booster II"
       ]
     },
     "12827": {
@@ -1297,8 +1268,8 @@
       "n": 12,
       "ex": [
         "Imperial Defense Booster I",
-        "State Defense Booster I",
-        "Federation Defense Booster I"
+        "Imperial Defense Booster II",
+        "Imperial Defense Booster III"
       ]
     },
     "12828": {
@@ -1306,8 +1277,8 @@
       "n": 12,
       "ex": [
         "Imperial Mobility Booster I",
-        "State Mobility Booster I",
-        "Federation Mobility Booster I"
+        "Imperial Mobility Booster II",
+        "Imperial Mobility Booster III"
       ]
     },
     "12829": {
@@ -1315,8 +1286,8 @@
       "n": 12,
       "ex": [
         "Imperial Hardpoint Booster I",
-        "State Hardpoint Booster I",
-        "Federation Hardpoint Booster I"
+        "Imperial Hardpoint Booster II",
+        "Imperial Hardpoint Booster III"
       ]
     },
     "12849": {
@@ -1324,8 +1295,8 @@
       "n": 6,
       "ex": [
         "State Hardpoint Booster I",
-        "Republic Hardpoint Booster I",
-        "State Hardpoint Booster II"
+        "State Hardpoint Booster II",
+        "State Hardpoint Booster III"
       ]
     },
     "12869": {
@@ -1474,6 +1445,21 @@
       "n": 1,
       "ex": [
         "Hybrid Drone Specialization"
+      ]
+    },
+    "100000": {
+      "c": 0,
+      "n": 1,
+      "ex": [
+        "Insurgency Suppression Interdiction Range Beacon"
+      ]
+    },
+    "100002": {
+      "c": 0,
+      "n": 2,
+      "ex": [
+        "Final Liminality",
+        "Triglavian Minor Victory"
       ]
     }
   }
