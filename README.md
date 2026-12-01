@@ -9,6 +9,8 @@ Android installation may require permission to install apps from outside the Pla
 
 Axis is built with substantial help from AI coding tools, including Claude and OpenAI Codex. AI is part of the development process; the app's fitting calculations run locally using its bundled engine and game data.
 
+If you have feedback on Axis please feel free to message me on discord at "rxmk." I greatly appreciate all of your feedback and will actively implement it.
+
 ## Guide
 
 Short how-tos for the parts of Axis that aren't obvious from a phone screen. If you know pyfa, start here. The guide is also on the web at [rexmikakka-bit.github.io/axis](https://rexmikakka-bit.github.io/axis/).
@@ -35,7 +37,7 @@ The stats panel shows damage and volley, resistances and effective HP, active ta
 You can also:
 
 - **Compare ammunition.** Preview ammo grades in the Firepower panel before loading them. Missile comparisons use one row per damage type, with shared controls for navy and T2 variants.
-- **Plot performance.** Graph damage, EWAR, repairs, shield regeneration, capacitor, mobility, warp time, and lock time. Available axes include distance, time, target speed, and signature radius. Use a frigate, cruiser, or battleship target profile, or another saved fit.
+- **Plot performance.** Graph damage, EWAR, repairs, and more. Simulate onto another saved fit or a custom target profile.
 - **Include fleet support and environment effects.** Apply links, command bursts, remote repairs, webs, neutralizers, target painters, and other EWAR from saved fits. Model wormhole class effects, metaliminal storms, and event beacons.
 - **Choose a pilot.** Use all level V skills, an Alpha clone profile, or skills synced from your EVE character. The fit header identifies unmet skill requirements.
 - **Work with abyssal modules.** Import owned rolls from linked characters, organize them by character/container, save custom rolls locally, and compare them with MutaMarket listings in Variations.
