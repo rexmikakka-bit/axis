@@ -2269,6 +2269,18 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
   const groupOverFitted = Object.entries(groupLimits)
     .filter(([gn, l]) => l.fitted && groupCounts[gn] > l.fitted)
     .map(([gn, l]) => ({ group: gn, cap: l.fitted, count: groupCounts[gn] }));
+  // The same groups over their ONLINE or ACTIVE ceiling. enforceGroupLimit keeps the editor inside
+  // them, but a fit can still arrive over: an import, a duplicated burst, or a Command Processor rig
+  // removed from under three online bursts (the cap drops, nothing is switched off). The worse of the
+  // two is reported once per group.
+  const groupOverState = [];
+  for (const [gn, l] of Object.entries(groupLimits)) {
+    const states = modItems.filter(({ fitItem }) => fitItem?.groupName === gn).map(({ slot }) => slot.state ?? 'active');
+    const online = states.filter(st => st === 'online' || st === 'active' || st === 'overheated').length;
+    const active = states.filter(st => st === 'active' || st === 'overheated').length;
+    if (l.online && online > l.online) groupOverState.push({ group: gn, cap: l.online, count: online, state: 'online' });
+    else if (l.active && active > l.active) groupOverState.push({ group: gn, cap: l.active, count: active, state: 'active' });
+  }
 
   // ── Booster side effects (user-toggled) ───────────────────────────────────
   // Each active booster may carry sideEffects: [{key, value, chance, enabled}].
@@ -4783,6 +4795,7 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
     // Per-GROUP "how many may run at once / be fitted" limits — see where they're built above.
     groupLimits,
     groupOverFitted,
+    groupOverState,
 
     // Graph helpers
     optMult: optMultOut, trkMult: trkMultOut, fallMult: fallMultOut,

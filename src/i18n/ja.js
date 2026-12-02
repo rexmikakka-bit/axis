@@ -873,6 +873,8 @@ export default {
   "{button} opens the share sheet — pick {action} to put it in your camera roll. You can also long-press the preview.": "「{button}」で共有シートが開きます — 「{action}」を選ぶとカメラロールに保存されます。プレビューの長押しでも保存できます。",
   "{cls} fighter": "{cls} ファイター",
   "{count} {group} modules fitted — only {cap} allowed": "{group} のモジュールが {count} 個装備されています — {cap} までしか許可されていません",
+  "{count} {group} modules online — only {cap} allowed": "{group} のモジュールが {count} 個オンラインです — {cap} までしか許可されていません",
+  "{count} {group} modules active — only {cap} allowed": "{group} のモジュールが {count} 個アクティブです — {cap} までしか許可されていません",
   "{delta} vs fitted": "装備中との差 {delta}",
   "{fitCount} across {shipCount} stored here.": "ここには {shipCount} にわたる {fitCount} が保存されています。",
   "{fits} fits": "{fits} 件のフィット",

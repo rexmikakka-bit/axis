@@ -872,6 +872,8 @@ export default {
   "{button} opens the share sheet — pick {action} to put it in your camera roll. You can also long-press the preview.": "「{button}」을 누르면 공유 시트가 열립니다 — 「{action}」을 고르면 사진 앨범에 저장됩니다. 미리보기를 길게 눌러도 됩니다.",
   "{cls} fighter": "{cls} 파이터",
   "{count} {group} modules fitted — only {cap} allowed": "{group} 모듈이 {count}개 장착되어 있습니다 — {cap}까지만 허용됩니다",
+  "{count} {group} modules online — only {cap} allowed": "{group} 모듈이 {count}개 온라인 상태입니다 — {cap}까지만 허용됩니다",
+  "{count} {group} modules active — only {cap} allowed": "{group} 모듈이 {count}개 활성 상태입니다 — {cap}까지만 허용됩니다",
   "{delta} vs fitted": "장착된 것 대비 {delta}",
   "{fitCount} across {shipCount} stored here.": "여기에 {shipCount}에 걸쳐 {fitCount}이(가) 저장되어 있습니다.",
   "{fits} fits": "피팅 {fits}개",

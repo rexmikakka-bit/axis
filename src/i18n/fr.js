@@ -931,6 +931,8 @@ export default {
     "{button} ouvre le menu de partage — choisissez {action} pour l'ajouter à votre pellicule. Vous pouvez aussi appuyer longuement sur l'aperçu.",
   "{cls} fighter": "Chasseur {cls}",
   "{count} {group} modules fitted — only {cap} allowed": "{count} modules {group} équipés — seulement {cap} autorisé(s)",
+  "{count} {group} modules online — only {cap} allowed": "{count} modules {group} en ligne — seulement {cap} autorisé(s)",
+  "{count} {group} modules active — only {cap} allowed": "{count} modules {group} actifs — seulement {cap} autorisé(s)",
   "{delta} vs fitted": "{delta} p. r. à l'équipé",
   "{fitCount} across {shipCount} stored here.": "{fitCount} répartis sur {shipCount} stockés ici.",
   "{fits} fits": { one: "{fits} fitting", other: "{fits} fittings" },

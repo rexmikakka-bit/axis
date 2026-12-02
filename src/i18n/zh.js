@@ -867,6 +867,8 @@ export default {
   "{button} opens the share sheet — pick {action} to put it in your camera roll. You can also long-press the preview.": "{button} 会打开分享面板 — 选择 {action} 即可保存到相册。也可以长按预览图。",
   "{cls} fighter": "{cls}铁骑士",
   "{count} {group} modules fitted — only {cap} allowed": "已装配 {count} 件 {group} 装备 — 最多只允许 {cap} 件",
+  "{count} {group} modules online — only {cap} allowed": "{count} 件 {group} 装备在线 — 最多只允许 {cap} 件",
+  "{count} {group} modules active — only {cap} allowed": "{count} 件 {group} 装备激活 — 最多只允许 {cap} 件",
   "{delta} vs fitted": "{delta}（对比已装配）",
   "{fitCount} across {shipCount} stored here.": "此处存有 {shipCount} 中的 {fitCount}。",
   "{fits} fits": "{fits} 个装配",

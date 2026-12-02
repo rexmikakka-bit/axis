@@ -917,6 +917,8 @@ export default {
     "{button} öffnet das Teilen-Menü – wähle {action}, um es in deiner Fotomediathek abzulegen. Du kannst auch lange auf die Vorschau drücken.",
   "{cls} fighter": "{cls}-Fighter",
   "{count} {group} modules fitted — only {cap} allowed": "{count} {group}-Module gefittet – nur {cap} erlaubt",
+  "{count} {group} modules online — only {cap} allowed": "{count} {group}-Module online – nur {cap} erlaubt",
+  "{count} {group} modules active — only {cap} allowed": "{count} {group}-Module aktiv – nur {cap} erlaubt",
   "{delta} vs fitted": "{delta} ggü. gefittet",
   "{fitCount} across {shipCount} stored here.": "{fitCount} auf {shipCount} hier gespeichert.",
   "{fits} fits": { one: "{fits} Fitting", other: "{fits} Fittings" },

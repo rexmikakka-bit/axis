@@ -930,6 +930,8 @@ export default {
     "{button} abre el menú de compartir: elige {action} para guardarla en tu carrete. También puedes mantener pulsada la vista previa.",
   "{cls} fighter": "Caza {cls}",
   "{count} {group} modules fitted — only {cap} allowed": "{count} módulos {group} equipados: solo se permiten {cap}",
+  "{count} {group} modules online — only {cap} allowed": "{count} módulos {group} en línea: solo se permiten {cap}",
+  "{count} {group} modules active — only {cap} allowed": "{count} módulos {group} activos: solo se permiten {cap}",
   "{delta} vs fitted": "{delta} frente a lo equipado",
   "{fitCount} across {shipCount} stored here.": "{fitCount} repartidos en {shipCount} guardados aquí.",
   "{fits} fits": { one: "{fits} fitting", other: "{fits} fittings" },

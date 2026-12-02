@@ -874,6 +874,8 @@ export default {
   "{button} opens the share sheet — pick {action} to put it in your camera roll. You can also long-press the preview.": "«{button}» откроет меню «Поделиться» — выберите «{action}», чтобы сохранить в фотоплёнку. Можно также нажать и удерживать превью.",
   "{cls} fighter": "истребитель класса {cls}",
   "{count} {group} modules fitted — only {cap} allowed": "Установлено модулей {group}: {count} — разрешено только {cap}",
+  "{count} {group} modules online — only {cap} allowed": "Включено модулей {group}: {count} — разрешено только {cap}",
+  "{count} {group} modules active — only {cap} allowed": "Активно модулей {group}: {count} — разрешено только {cap}",
   "{delta} vs fitted": "{delta} к установленному",
   "{fitCount} across {shipCount} stored here.": "Здесь хранится {fitCount} на {shipCount}.",
   "{fits} fits": { one: "{fits} фиттинг", few: "{fits} фиттинга", many: "{fits} фиттингов", other: "{fits} фиттинга" },
