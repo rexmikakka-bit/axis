@@ -15,6 +15,8 @@ import { fetchPrices } from "../prices.js";
 import { boosterTarget } from "./inspect.js";
 import { useItemDrop, useFitDrop, DropHint, useItems } from "./items-context.jsx";
 import { ContextMenu } from "./ContextMenu.jsx";
+import { variantMenuItems } from "./variant-menu.jsx";
+import { swapBooster } from "../lib/booster-slots.js";
 import { LINK_DEFS, CATEGORIES, STRENGTHS, ALL_LINKS, BUFF_NAMES, LINK_UNIT, linksOf, makeLink, isLink, linkLabel, linkBursts } from "../lib/command-links.js";
 
 // The phone's Effects screen, split into four desktop windows (Owen floated splitting it):
@@ -126,7 +128,9 @@ export function BoostersPanel({ s }) {
               { label: b.active ? t("Deactivate") : t("Activate"), onSelect: () => toggle(b.id) },
               { divider: true },
               { label: t("Show info"), disabled: !known, onSelect: () => show(b, "info") },
-              { label: t("Variations"), disabled: !known, onSelect: () => show(b, "variations") },
+              { label: t("Variations"), disabled: !known, onSelect: () => show(b, "variations"), submenu: known ? variantMenuItems(tidByName(b.name), {
+                  isCurrent: (v) => Number(v.typeID) === Number(tidByName(b.name)),
+                  onPick: (v, name) => set(bs => swapBooster(bs, b.id, buildBoosterFromName(name))) }) : undefined },
               known && { label: t("Show in market"), onSelect: () => itemOps.showInMarket(tidByName(b.name)) },
               known && { label: t("Add to cargo"), onSelect: () => itemOps.add({ typeID: tidByName(b.name), name: b.name }, "cargo") },
               { divider: true },
