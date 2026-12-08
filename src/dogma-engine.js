@@ -126,6 +126,16 @@ function stackingFactor(rank) {
 
 // Mode modules whose bonuses are ROLE bonuses, exempt from the stacking penalty.
 const MODE_MODULE_GROUPS = new Set(['Siege Module', 'Triage Module', 'Bastion Module']);
+const SYNCHRONIZER_GROUP = 5140;
+
+// Reactive hardeners (eos applyReactiveHardener): the Reactive Armor Hardener and, since 24.02, the
+// Reactive Shield Hardener. burstEff names the Fit field calc.js sets for the burst-ordering pass.
+const resonances = layer => ['Em', 'Thermal', 'Kinetic', 'Explosive'].map(d => `${layer}${d}DamageResonance`);
+const REACTIVE_HARDENERS = [
+  { effectID: 4928,  res: resonances('armor'),  burstEff: '_rahArmorBurstEff' },
+  { effectID: 13096, res: resonances('shield'), burstEff: '_rahShieldBurstEff' },
+];
+export const REACTIVE_HARDENER_GROUPS = new Set(['Armor Resistance Shift Hardener', 'Reactive Shield Hardener']);
 
 // System security -> which of the rig's three security modifier attributes applies. CCP models this
 // as the client writing the applicable value into `securityModifier`; see the note in calculate().
@@ -888,7 +898,12 @@ export class Fit {
       ...this._implants.map(i => ({ item: i, isModule: false, isBooster: false })),
       ...this._boosters.map(i => ({ item: i, isModule: false, isBooster: true })),
       // OFFLINE modules are included, but only OFFLINE_STATE_EFFECTS fire for them (gated below).
-      ...this._modules.map(i => ({ item: i, isModule: true, isBooster: false })),
+      // Synchronizer rigs run first. The Cryonic one (24.02) writes cryostormOverloadBonus onto its
+      // modules, and each module's OWN effect then reads it into its overheat bonus: a web fitted
+      // before the rig read 0 and kept a 60% overheat range, where eos gives 73.5% with four modules.
+      // A rig's effects read only its set count, final since step 2f, so nothing it needs comes later.
+      ...[...this._modules].sort((a, b) => (b.groupID === SYNCHRONIZER_GROUP) - (a.groupID === SYNCHRONIZER_GROUP))
+        .map(i => ({ item: i, isModule: true, isBooster: false })),
       ...this._drones.map(i => ({ item: i, isModule: false, isBooster: false })),
     ];
 
@@ -965,9 +980,16 @@ export class Fit {
       // its damage bonus, a group-5140 effect turns that bonus into its hidden damage multiplier, and
       // only then does a ship effect carry the multiplier to the turrets. Effect IDs happen to run in
       // that order today; this keeps it so if CCP renumbers.
+      //
+      // Among the self effects, one that WRITES an attribute another self effect reads goes first.
+      // A Cryonic web's Effect13087 grows its overloadRangeBonus by the Synchronizer's bonus, and its
+      // overload Effect3174 reads overloadRangeBonus into maxRange: by ID, 3174 ran first and the
+      // overheated range missed the rig (15,200 m where eos gives 16,482.5).
+      const isSelf = (eid) => (EFFECTS[eid]?.m ?? []).every(mod => mod.domain === 'itemID' || mod.domain === 'self' || mod.domain == null);
+      const selfReads = new Set(item.effectIDs.filter(isSelf).flatMap(eid => (EFFECTS[eid]?.m ?? []).map(mod => Number(mod.modifyingAttributeID))));
       const rank = (eid) => {
         const ms = EFFECTS[eid]?.m ?? [];
-        if (ms.every(mod => mod.domain === 'itemID' || mod.domain === 'self' || mod.domain == null)) return 0;
+        if (isSelf(eid)) return ms.some(mod => selfReads.has(Number(mod.modifiedAttributeID))) ? -1 : 0;
         if (ms.length && ms.every(mod => mod.func === 'LocationGroupModifier' && Number(mod.groupID) === Number(item.groupID))) return 1;
         return 2;
       };
@@ -1501,22 +1523,27 @@ export class Fit {
     // Per-RAH setting m._rahPattern:  'disable' (do-not-adapt) | {p:[em,th,kin,exp]} (specific
     // ammo/NPC override) | anything else / undefined → "fit pattern" (this.fit._damageProfile,
     // defaulting to uniform). this._damageProfile is set by calc.js from the Resistances-tab profile.
-    const RAH_RES = ['armorEmDamageResonance','armorThermalDamageResonance',
-                     'armorKineticDamageResonance','armorExplosiveDamageResonance'];
+    //
+    // The Reactive Shield Hardener (24.02, Effect13096) is the same module on the shield layer: eos
+    // runs both through one applyReactiveHardener(fit, module, layer), and so do we.
     const fitProfile = Array.isArray(this._damageProfile) ? this._damageProfile : null;
     // Command bursts are applied by calc.js AFTER the engine runs, so by default the RAH would adapt
     // to PRE-burst resonances. To match pyfa (which adapts to the post-burst profile), calc.js runs a
     // second calculate() pass with this._rahArmorBurstEff set to the armor-resonance warfare-buff value
-    // (buff 13, already the strongest of own+projected). We apply it here — stacking-penalised with the
-    // hardeners/rigs, exactly as calc.js would — so ship.attrs.get(resonance) below is the post-burst
-    // value the RAH truly sees. calc.js then skips its own buff-13 application to avoid double-counting.
-    if (this._rahArmorBurstEff) {
-      for (const a of RAH_RES) ship.attrs.applyMod(AID[a] ?? a, 6, this._rahArmorBurstEff, false);
+    // (buff 13, already the strongest of own+projected; buff 10 and _rahShieldBurstEff for shield). We
+    // apply it here — stacking-penalised with the hardeners/rigs, exactly as calc.js would — so
+    // ship.attrs.get(resonance) below is the post-burst value the RAH truly sees. calc.js then skips
+    // its own application of that buff to avoid double-counting.
+    for (const { res, burstEff } of REACTIVE_HARDENERS) {
+      if (!this[burstEff]) continue;
+      for (const a of res) ship.attrs.applyMod(AID[a] ?? a, 6, this[burstEff], false);
     }
     for (const m of mods) {
       // RAH only adapts/contributes while ACTIVE (running) — an online-but-inactive RAH does nothing.
       if (m.state !== 'active' && m.state !== 'overheated') continue;
-      if (!(m.effectIDs ?? []).includes(4928)) continue;
+      const hardener = REACTIVE_HARDENERS.find(h => (m.effectIDs ?? []).includes(h.effectID));
+      if (!hardener) continue;
+      const RAH_RES = hardener.res;
 
       const modRes = RAH_RES.map(a => { const v = m.get(a); return (v == null || isNaN(v)) ? 0.85 : v; });
       const setting = m._rahPattern;
@@ -1536,7 +1563,7 @@ export class Fit {
       const rawShift = m.get('resistanceShiftAmount');
       const shiftAmount = ((rawShift && rawShift > 0) ? rawShift : 6) / 100;
 
-      // baseDamageTaken[i] = pattern[i] × ship's current armor resonance[i]
+      // baseDamageTaken[i] = pattern[i] × ship's current resonance[i] on the hardener's layer
       const baseDamageTaken = [0, 1, 2, 3].map(i => (pat[i] ?? 0) * ship.attrs.get(RAH_RES[i]));
 
       const RAHResistance = modRes.slice();

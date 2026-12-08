@@ -20,6 +20,7 @@ import { DAMAGE_PROFILES } from "../data/damage-profiles.js";
 import { isValidCharge } from "../dogma-engine.js";
 import { classifyHull } from "./ship-taxonomy.js";
 import { t } from "./i18n.js";
+import { SET_MARKERS, isSetMarkerEffect, setOfSyncAttr } from "./synchronizer.js";
 
 
 // Name -> module record. Every caller used to write `Object.values(modulesData).find(m=>m.name===n)`,
@@ -1872,14 +1873,9 @@ const REAL_STRUCTURE_MODULE_BROWSER={high:buildStructureModuleBrowser("high"),mi
 // modules frequently differ in real attributes. Only exact attribute+effect+skill equality qualifies.
 //
 // The Synchronizer set marker is left out of the comparison (Fractured Skies): every faction module
-// carries rigSet<Faction>Module and the effect that adds it to its rig, so without this a Caldari
-// Navy and a Dread Guristas disruptor stopped being reskins of each other. Which set a module counts
-// toward only matters when that set's Synchronizer is fitted, and optimizeSlotPrice decides that.
-const SET_MARKER_ATTR_RE = /^rigSet(.+)Module$/;
-const _isSetMarkerEffect = (eid) => {
-  const ms = EFFECTS_DATA[String(eid)]?.m ?? [];
-  return ms.length > 0 && ms.every(m => /^rigSet.+Bonus$/.test(ATTR_ID_TO_NAME[m.modifiedAttributeID] ?? ''));
-};
+// carries a set marker and the effect that adds it to its rig, so without this a Caldari Navy and a
+// Dread Guristas disruptor stopped being reskins of each other. Which set a module counts toward
+// only matters when that set's Synchronizer is fitted, and optimizeSlotPrice decides that.
 function _sameModuleStats(tidA, tidB) {
   if (tidA === tidB) return false;
   const a = TYPES[tidA], b = TYPES[tidB];
@@ -1887,11 +1883,11 @@ function _sameModuleStats(tidA, tidB) {
   const aa = a.attrs ?? a.a ?? {}, ba = b.attrs ?? b.a ?? {};
   const keys = new Set([...Object.keys(aa), ...Object.keys(ba)]);
   for (const k of keys) {
-    if (SET_MARKER_ATTR_RE.test(k)) continue;
+    if (SET_MARKERS.has(k)) continue;
     const av = Number(aa[k] ?? 0), bv = Number(ba[k] ?? 0);
     if (Math.abs(av - bv) > Math.max(1e-6, Math.abs(bv) * 1e-6)) return false;
   }
-  const effs = t => (t.e ?? []).filter(e => !_isSetMarkerEffect(e)).join(',');
+  const effs = t => (t.e ?? []).filter(e => !isSetMarkerEffect(e)).join(',');
   if (effs(a) !== effs(b)) return false;
   const ar = (a.rs ?? []).slice().sort().join(','), br = (b.rs ?? []).slice().sort().join(',');
   return ar === br;
@@ -1923,19 +1919,18 @@ function cheaperEquivalent(typeID, priceMap) {
 //
 // A module that counts toward a Synchronizer fitted on the same ship is never swapped either: it may
 // be there for the rig's per-module bonus rather than for itself (Owen, 2026-11-11). `fitRigs` is the
-// fit's rig rack; a Synchronizer reads rigSet<Faction>Bonus, its modules carry rigSet<Faction>Module.
+// fit's rig rack; a Synchronizer reads rigSet<Set>Bonus, its modules carry the marker SET_MARKERS names.
 function synchronizerSetsOf(fitRigs) {
   const sets = new Set();
   for (const r of fitRigs ?? []) {
-    for (const k of Object.keys(TYPES[r?.typeID]?.attrs ?? {})) { const m = /^rigSet(.+)Bonus$/.exec(k); if (m) sets.add(m[1]); }
+    for (const k of Object.keys(TYPES[r?.typeID]?.attrs ?? {})) { const s = setOfSyncAttr(k); if (s) sets.add(s); }
   }
   return sets;
 }
 function countsTowardFittedSynchronizer(typeID, syncSets) {
   if (!syncSets?.size) return false;
   for (const [k, v] of Object.entries(TYPES[typeID]?.attrs ?? {})) {
-    const m = SET_MARKER_ATTR_RE.exec(k);
-    if (m && v && syncSets.has(m[1])) return true;
+    if (v && syncSets.has(SET_MARKERS.get(k))) return true;
   }
   return false;
 }

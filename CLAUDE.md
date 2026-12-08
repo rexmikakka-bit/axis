@@ -34,8 +34,8 @@ Matching theme colors or passing `npm run verify` does not establish visual cons
 Feature work should extend the existing design unless Owen requests a redesign.
 
 A React + Vite ship-fitting calculator for EVE Online, targeting mobile. It implements EVE's dogma
-system in JavaScript. **pyfa with all skills at V is the reference implementation** (currently master
-b79cd90, client build 3687575, a day ahead of pyfa's v2.70.0 release) — when our numbers disagree with pyfa, we are
+system in JavaScript. **pyfa with all skills at V is the reference implementation** (currently v2.71.0,
+client build 3798390, EVE 24.02's December point release) — when our numbers disagree with pyfa, we are
 wrong until proven otherwise. The one standing exception is **remote-assistance impedance**: Siege,
 Triage, Bastion and Industrial Cores make a ship nearly immune to incoming reps, cap and sensor
 boosts. eos computes the impedance attributes but never applies them, so pyfa reps a sieged dread in

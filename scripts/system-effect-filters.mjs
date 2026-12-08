@@ -75,6 +75,9 @@ export const FILTERS = {
   systemEnergyNeutMultiplier: group('Energy Neutralizer', 'energyNeutralizerAmount', 'named: energy neutralizer'),
   systemEnergyVampireMultiplier: group('Energy Nosferatu', 'powerTransferAmount', 'named: energy vampire (Nosferatu)'),
   systemRemoteCapTransmitterAmount: group('Remote Capacitor Transmitter', 'powerTransferAmount', 'named: remote cap transmitter'),
+  // Volatile Ice Storm (24.02): grows the Cryonic Synchronizer's overheat bonus. CCP's FSD dump names
+  // group 5140, as does eos Effect13098 ('Rig Synchronizer').
+  systemCryostormOverloadBonus: group('Rig Synchronizer', 'rigCryostormOverloadBonus', 'FSD dump: group 5140, Rig Synchronizer'),
   systemWebifierStrengthMultiplier: group('Stasis Web', 'speedFactor', 'named: webifier strength'),
   systemTargetPainterMultiplier: [{ attr: 'signatureRadiusBonus', skills: ['Target Painting'], why: 'named: target painter' }],
 

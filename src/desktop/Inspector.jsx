@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { C } from "../theme.js";
 import { t } from "../lib/i18n.js";
-import { TYPES, computeFitCostRatios } from "../calc.js";
+import { TYPES, computeFitCostRatios, REACTIVE_HARDENER_GROUPS } from "../calc.js";
 import { eveIcon } from "../lib/icons.js";
 import { metaOf, META_COLORS } from "../lib/meta.js";
 import { MUTA_BY_TYPE, moduleTakesCharges, computeDisplayRows, moduleByName, lookupShip } from "../lib/core.js";
@@ -63,7 +63,7 @@ export function InspectorView({ s, ship, cs, target, tab, onTab, only, pinned = 
   const name = r.name ?? td?.n ?? t("Item");
   const mutable = (MUTA_BY_TYPE[typeID] ?? MUTA_BY_TYPE[String(typeID)] ?? []).length > 0;
   const takesCharges = target.kind === "module" && !!item && (item.type === "weapon" || item.type === "capbooster" || moduleTakesCharges(item.typeID, item.name));
-  const rah = (td?.gn ?? td?.groupName) === "Armor Resistance Shift Hardener";
+  const rah = REACTIVE_HARDENER_GROUPS.has(td?.gn ?? td?.groupName);
   const tabs = inspectorTabs(target, r, { mutable, takesCharges, rah });
   const cur = only ?? (tabs.includes(tab) ? tab : tabs.includes("info") ? "info" : tabs[0]);
   const editable = r.status === "ok" && r.live;
