@@ -9,7 +9,7 @@ import { metaOf, META_COLORS, compareByMeta } from "../lib/meta.js";
  * order (meta tab, then meta level, then name: lib/meta.js compareByMeta, so faction ammo, all meta 0,
  * still follows its T1 round), each with its icon and its meta label in the variant's colour.
  * `isCurrent(v)` ticks the one in place; `onPick(v, name)` swaps to another. Undefined when the item has no variants to offer,
- * so the item shows no arrow. Shared by the Fitting and Cargo windows' right-click menus.
+ * so the item shows no arrow. Shared by the Fitting, Cargo, Implants and Boosters windows' right-click menus.
  */
 export function variantMenuItems(typeID, { isCurrent, onPick }) {
   const list = variantsOf(typeID).filter(v => v?.typeID != null && metaOf(v.typeID, v.meta) !== "Abyssal")

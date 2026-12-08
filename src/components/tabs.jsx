@@ -520,7 +520,9 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,skills,implan
       const sec=prev[secKey]??[];
       const targets=new Set(nearestEmptyIds(sec,mod.id,room));
       if(!targets.size)return prev;
-      return{...prev,[secKey]:sec.map(m=>targets.has(m.id)?{...m,...clone}:m)};
+      // Through the group ceilings, the original kept as it is: copying a burst can't leave three
+      // online on a two-burst hull.
+      return enforceGroupLimit({...prev,[secKey]:sec.map(m=>targets.has(m.id)?{...m,...clone}:m)},_cs.groupLimits,mod.id);
     });
     setModuleMenu(null);
   };
@@ -1670,6 +1672,8 @@ function StatsTab({ship,slots,setSlots,skills,implants,boosters,drones,fighters,
         // through an EFT or ESI import, where the fit was built somewhere with no such gate.
         // `g.group` is a CCP market group name and stays English, like every other game term.
         for(const g of (cs.groupOverFitted??[])) issues.push({sev:"err",msg:t("{count} {group} modules fitted — only {cap} allowed",{count:g.count,group:g.group,cap:g.cap===1?t("one"):g.cap})});
+        for(const g of (cs.groupOverState??[])){const v={count:g.count,group:g.group,cap:g.cap===1?t("one"):g.cap};
+          issues.push({sev:"err",msg:g.state==="online"?t("{count} {group} modules online — only {cap} allowed",v):t("{count} {group} modules active — only {cap} allowed",v)});}
         // A loaded charge the module cannot take. The engine already refuses it (so it adds no
         // damage) and new swaps/imports drop it, but a fit SAVED before that still names it — Hail
         // in a T1 autocannon read as a loaded gun doing nothing. One line per module+charge pair.

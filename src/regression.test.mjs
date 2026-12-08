@@ -2934,6 +2934,24 @@ Republic Fleet Command Mindlink`;
   // A group with no cap must never be reported, however many are fitted.
   check('grouplim', 'uncapped groups never violate',
     over('Rifter', { low: [M('Gyrostabilizer II', 'online'), M('Gyrostabilizer II', 'online'), M('Gyrostabilizer II', 'online')] }).length, 0, 0);
+
+  // Over the ONLINE / ACTIVE ceilings: `groupOverState`. The editor keeps a fit inside them, but an
+  // import, a duplicated burst or a Command Processor pulled from under three bursts does not. Owen's
+  // Magus: one Small Command Processor makes two bursts legal, and the third online was unflagged.
+  const overState = (shipName, mods) =>
+    calcFitStats(lookupShip(shipName), { high: mods.high ?? [], mid: mods.mid ?? [], low: mods.low ?? [], rigs: mods.rigs ?? [] },
+      [], SKILLS_ALL_V).groupOverState ?? [];
+  const SCP = M('Small Command Processor I', 'online');
+  const burst = (st) => M('Skirmish Command Burst II', st);
+  const three = overState('Magus', { high: [burst('active'), burst('active'), M('Armor Command Burst II', 'active')], rigs: [SCP] });
+  check('grouplim', 'three bursts online on a one-processor Magus is a violation', three.length, 1, 0);
+  check('grouplim', 'the burst violation is the online cap', three[0]?.state === 'online' && three[0]?.cap === 2 && three[0]?.count === 3 ? 1 : 0, 1, 0);
+  check('grouplim', 'two online and one offline is legal',
+    overState('Magus', { high: [burst('active'), burst('active'), burst('offline')], rigs: [SCP] }).length, 0, 0);
+  check('grouplim', 'two active MWD-group modules is an active violation',
+    overState('Rifter', { mid: [M('5MN Quad LiF Restrained Microwarpdrive', 'active'), M('1MN Monopropellant Enduring Afterburner', 'active')] })[0]?.state === 'active' ? 1 : 0, 1, 0);
+  check('grouplim', 'an MWD active and an afterburner online is legal',
+    overState('Rifter', { mid: [M('5MN Quad LiF Restrained Microwarpdrive', 'active'), M('1MN Monopropellant Enduring Afterburner', 'online')] }).length, 0, 0);
 }
 
 // 13m. OVERHEAT PREVIEW UNDER LINKS - the "OH: n km" hint must not lie

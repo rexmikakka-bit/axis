@@ -37,7 +37,7 @@ import { WINDOWS, isFloatId, readLayoutState } from "./layout.js";
 import { activeFitRef, targetKey, typeTarget } from "./inspect.js";
 import { InspectContext } from "./inspect-context.jsx";
 import { ItemsContext } from "./items-context.jsx";
-import { addItem, accepts as itemAccepts } from "./items.js";
+import { addItem, fillCargo, accepts as itemAccepts } from "./items.js";
 import { InspectorView, inspectorTitle } from "./Inspector.jsx";
 import { useSessionSync } from "./sync.js";
 import { IS_TAURI, IS_WEB, openOsWindow, closeThisWindow, onThisWindowClosing } from "./os-window.js";
@@ -171,6 +171,13 @@ function useWindowContents(s, isOpen, sheet, { adderRef, remoteAdd, cols, setCol
         fitModule: (rack, mod) => { if (adderRef?.current) adderRef.current(rack, mod); else remoteAdd?.(rack, mod); } }, item, to);
       if (msg) notify?.("none", msg, 2500);
       return msg;
+    },
+    // Top the hold up with `item` (a charge, usually): as many as its free m³ takes.
+    fillCargo: (item) => {
+      const n = fillCargo(s, item, cs?.cargoCapacity ?? stats.snapshot?.cargoCapacity ?? 0);
+      if (n) openWindowFor?.("cargo");
+      notify?.("none", n ? t("Added {n}× {name} to cargo", { n: n.toLocaleString(), name: item.name }) : t("No room in cargo for {name}", { name: item.name }), 2500);
+      return n;
     },
   };
   const renderWindow = (id) => <ItemsContext.Provider value={items}>{renderInner(id)}</ItemsContext.Provider>;
