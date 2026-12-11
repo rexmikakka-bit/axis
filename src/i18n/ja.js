@@ -664,7 +664,7 @@ export default {
   "Syncing…": "同期中…",
   "System": "システム",
   "System Effects": "システム効果",
-  "System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha and Intaki are dark themes, in imperial gold, Nation oxblood and cold slate.": "「システム」は端末のライト／ダーク設定に従い、それ以外は設定に関係なくテーマを固定します。Amarr、Sansha、Intaki はダークテーマで、それぞれ帝国の金、ネイションの牛血色、冷たいスレート色です。",
+  "System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha, Intaki and Anoikis are dark themes, in imperial gold, Nation oxblood, cold slate and wormhole lilac. Sisters is light, in crimson.": "「システム」は端末のライト／ダーク設定に従い、それ以外は設定に関係なくテーマを固定します。Amarr、Sansha、Intaki、Anoikis はダークテーマで、それぞれ帝国の金、ネイションの牛血色、冷たいスレート色、ワームホールのライラック色です。Sisters はクリムゾンのライトテーマです。",
   "Tag": "タグ",
   "Tag this fit": "このフィットにタグを付ける",
   "Tags": "タグ",

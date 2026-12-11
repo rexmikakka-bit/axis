@@ -360,7 +360,7 @@ export function SettingsOverlay({onClose,skills,setSkills,skillProfiles,setSkill
               left Intaki alone on row two at full width. auto-FILL, not auto-fit: auto-fit
               collapses the empty tracks and brings the stretching straight back. */}
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(70px,1fr))",gap:6,marginBottom:4}}>
-            {/* Amarr, Sansha and Intaki are EVE proper nouns and are left alone; only the two
+            {/* Amarr, Sansha, Intaki, Anoikis and Sisters are EVE proper nouns and are left alone; only the two
                 descriptive names and System are words. `th`, not `t` — see BottomNav in layout.jsx,
                 the map parameter would shadow the translate function. */}
             {[{key:"system",label:t("System")},...THEMES.map(k=>({key:k,label:k==="dark"?t("Dark"):k==="light"?t("Light"):(THEME_LABELS[k]??k)}))].map(th=>{
@@ -372,7 +372,7 @@ export function SettingsOverlay({onClose,skills,setSkills,skillProfiles,setSkill
                         color:active?C.accent:C.textMid}}>{th.label}</button>);
             })}
           </div>
-          <div style={{fontSize:11,color:C.textMute,lineHeight:1.5,marginTop:4,marginBottom:18}}>{t("System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha and Intaki are dark themes, in imperial gold, Nation oxblood and cold slate.")}</div>
+          <div style={{fontSize:11,color:C.textMute,lineHeight:1.5,marginTop:4,marginBottom:18}}>{t("System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha, Intaki and Anoikis are dark themes, in imperial gold, Nation oxblood, cold slate and wormhole lilac. Sisters is light, in crimson.")}</div>
           <div style={{fontSize:11,fontWeight:700,color:C.textMute,letterSpacing:.5,textTransform:"uppercase",marginBottom:8}}>{t("Fit Tabs")}</div>
           <ToggleRow label={t("Always open fits in a new tab")} on={!!openInNewTab} onChange={setOpenInNewTab}
             note={t("Off: opening a fit replaces the tab you are in, and the + in the tab strip opens a new one. On: every fit you open gets its own tab.")}/>

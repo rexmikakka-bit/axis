@@ -694,8 +694,8 @@ export default {
   "Syncing…": "Sincronizando…",
   "System": "Sistema",
   "System Effects": "Efectos del sistema",
-  "System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha and Intaki are dark themes, in imperial gold, Nation oxblood and cold slate.":
-    "«Sistema» sigue el ajuste claro/oscuro de tu dispositivo; los demás fijan la aplicación pase lo que pase. Amarr, Sansha e Intaki son temas oscuros, en oro imperial, sangre de buey de la Nation y pizarra fría.",
+  "System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha, Intaki and Anoikis are dark themes, in imperial gold, Nation oxblood, cold slate and wormhole lilac. Sisters is light, in crimson.":
+    "«Sistema» sigue el ajuste claro/oscuro de tu dispositivo; los demás fijan la aplicación pase lo que pase. Amarr, Sansha, Intaki y Anoikis son temas oscuros, en oro imperial, sangre de buey de la Nation, pizarra fría y lila de agujero de gusano. Sisters es claro, en carmesí.",
   "Tag": "Etiqueta",
   "Tag this fit": "Etiquetar este fitting",
   "Tags": "Etiquetas",

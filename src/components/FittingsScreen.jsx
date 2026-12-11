@@ -2,7 +2,7 @@ import { useState, useRef, useMemo, useEffect } from "react";
 import { buildShipTaxonomy, shipsUnder, nodeAtPath } from "../lib/ship-taxonomy.js";
 import { nextFitId } from "../lib/fit-tabs.js";
 import { useTabSwipe, slideClass } from "../lib/use-tab-swipe.js";
-import { C, DISPLAY } from "../theme.js";
+import { C, DISPLAY, onLight } from "../theme.js";
 import { eveIcon, eveHeroRender, eveRender, eveRenderHi, prefetchRenderHi } from "../lib/icons.js";
 import shipSmallIcon from "../assets/ship_small.png";
 import { shipTraits, shipsByClass, raceIcons, generateEmptySlots, lookupShip, haptic } from "../lib/core.js";
@@ -359,8 +359,13 @@ function ShipHero({typeID, height, full, children, split = false}) {
           bright ones unaided. */}
       {/* Kept low and late now that the hull is shown whole: the old stops started fading at a third
           of the way down and washed out the middle of the ship. */}
+      {/* On a light palette the seamless dissolve is the wrong idea: CCP's renders are dark, so fading
+          them into white put the white title on a washed-out grey band. There the art stays dark to
+          its foot and meets the sheet at a hard accent edge instead — a framed picture rather than a
+          blend. */}
       <div style={{position:'absolute',inset:0,background:
-        `linear-gradient(to bottom, rgba(26,26,29,0) 64%, rgba(26,26,29,.55) 88%, ${C.surface} 100%)`}}/>
+        `linear-gradient(to bottom, rgba(26,26,29,0) 64%, rgba(26,26,29,.55) 88%, ${onLight()?'#121216':C.surface} 100%)`}}/>
+      {onLight()&&<div style={{position:'absolute',left:0,right:0,bottom:0,height:2,background:C.accent,zIndex:1}}/>}
       <div style={{position:'absolute',inset:0,background:
         'linear-gradient(to top right, rgba(0,0,0,.6), rgba(0,0,0,.18) 45%, transparent 70%)'}}/>
       {children}
@@ -643,7 +648,9 @@ export function ShipInfoSheet({ship, cs, onClose, embedded = false}) {
                 the app's inherited line-height is taller than that box, so the descender row of the
                 capitals was being clipped off. */}
             <div style={{fontSize:embedded?12:10,lineHeight:embedded?'17px':'14px',letterSpacing:embedded?'.08em':'.5px',fontWeight:embedded?600:700,
-                         textTransform:'uppercase',color:C.accent,textShadow:'0 1px 3px rgba(0,0,0,.8)',
+                         // A light palette's accent is dark by design (it has to read on white), so on
+                         // the hero's dark foot it is lifted toward white rather than used as-is.
+                         textTransform:'uppercase',color:onLight()?`color-mix(in srgb, ${C.accent} 35%, #fff)`:C.accent,textShadow:'0 1px 3px rgba(0,0,0,.8)',
                          opacity:1-collapse,height:(1-collapse)*(embedded?17:14),overflow:'hidden',
                          whiteSpace:'nowrap',textOverflow:'ellipsis'}}>
               {[ship?.race, ship?.hullClass ?? ship?.groupName].filter(Boolean).join(' • ')}

@@ -108,8 +108,54 @@ const INTAKI_PALETTE={
   high:"#a78bfa",mid:"#4f8ef7",low:"#22d3ee",rig:"#34d399",
   offline:"#4a5566",online:"#7d8b9c",active:"#1ded96",overheat:"#f97316",
 };
-const PALETTES={dark:DARK_PALETTE,light:LIGHT_PALETTE,amarr:AMARR_PALETTE,sansha:SANSHA_PALETTE,intaki:INTAKI_PALETTE};
+// Anoikis: violet-tinted blue-black under a pale lilac, wormhole space at night. It takes the one free
+// lane Sansha's notes name (255->360), at 281 — but only 26 degrees from `high` at 255, so the split is
+// Sansha's trick again: saturation 0.44 against high's 0.92, a dusty lilac beside a vivid violet. Do
+// not "enrich" the accent toward purple; that is exactly what makes it read as a high-slot label.
+//
+// Contrast on surface: accent 8.7:1, textMid 7.1:1, textMute 5.5:1 (5.1:1 on surfaceAlt). Everything
+// semantic is the dark palette's, and like Intaki there is no DMG_COLORS entry — the background moved
+// cool, so the dark damage set reads correctly through the ??-fallback.
+const ANOIKIS_PALETTE={
+  bg:"#0a0910",surface:"#12111c",surfaceAlt:"#1a1826",border:"#2a2738",borderStrong:"#3a3650",
+  text:"#eeebf5",textMid:"#a19cb4",textMute:"#8d88a3",
+  accent:"#cba6dc",accentLight:"rgba(203,166,220,0.12)",accentBorder:"rgba(203,166,220,0.35)",
+  warning:"#f59e0b",danger:"#ef4444",success:"#22c55e",
+  high:"#a78bfa",mid:"#4f8ef7",low:"#22d3ee",rig:"#34d399",
+  offline:"#4a4658",online:"#7f7a92",active:"#1ded96",overheat:"#f97316",
+};
+// Sisters: warm white with a faint rose bias under a deep wine crimson. Red is also `danger`, the same
+// collision Sansha has on dark, and here it is split by LIGHTNESS: the accent (hue 351) is 1.9:1 darker
+// than danger's bright pure red. Do not lighten the accent toward a "truer" red — that gap is the only
+// thing separating "this is the Sisters colour" from "this is broken". Accent 9.3:1 on surface,
+// textMute 6.0:1 on surface and 5.2:1 on surfaceAlt. No dark variant on purpose: it would be Sansha.
+//
+// The only palette with CHROME keys, which are optional and read with a fallback (C.chrome ?? C.surface):
+// the app header and bottom nav take a rose wash and a crimson rule instead of plain surface and a grey
+// hairline, so the crimson frames the screen rather than appearing only on the controls. Without it
+// the theme read as Light with a different button colour.
+const SISTERS_PALETTE={
+  bg:"#f6f2f0",surface:"#ffffff",surfaceAlt:"#f3eeec",border:"#e4dad7",borderStrong:"#cdbfbb",
+  text:"#1c1517",textMid:"#5c4f52",textMute:"#6e6064",
+  accent:"#8a1a2b",accentLight:"rgba(138,26,43,0.07)",accentBorder:"rgba(138,26,43,0.32)",
+  warning:"#a15c07",danger:"#dc2626",success:"#15803d",
+  high:"#7c3aed",mid:"#2f6fe0",low:"#0e7490",rig:"#047857",
+  offline:"#b3a7a9",online:"#6f6266",active:"#0f9d58",overheat:"#c2410c",
+  chrome:"#fbf0f0",chromeRule:"#8a1a2b",
+};
+const PALETTES={dark:DARK_PALETTE,light:LIGHT_PALETTE,amarr:AMARR_PALETTE,sansha:SANSHA_PALETTE,intaki:INTAKI_PALETTE,anoikis:ANOIKIS_PALETTE,sisters:SISTERS_PALETTE};
+// Palettes on a light ground. The native status bar needs dark content on these (App.jsx), and CCP's
+// white UI glyphs need darkening (glyphFilter below); anything that branches on light vs dark should
+// ask this rather than test for the name "light".
+const LIGHT_THEMES=new Set(["light","sisters"]);
+const isLightTheme=theme=>LIGHT_THEMES.has(theme);
 let _theme="dark";
+// CCP's slot glyphs are pure white line art made for a dark client, and on a light ground they vanish,
+// so there they are knocked down to a mid grey, about textMid's weight. Only for flat white glyphs:
+// the shaded ship-class glyph went to a black blob under this and reads fine untouched, and item
+// icons and ship renders are full-colour art on their own dark backgrounds.
+const onLight=()=>LIGHT_THEMES.has(_theme);
+const glyphFilter=()=>onLight()?"brightness(0) opacity(.6)":"none";
 // Guarded against the palette map rather than a literal list, so adding a palette above is the only
 // edit a new theme needs here. An unknown name is ignored, which keeps a stale stored pref from
 // blanking every colour in the app.
@@ -118,7 +164,7 @@ function getTheme(){ return _theme; }
 // The pickable set, in the order the settings screen shows it. Derived from PALETTES so a palette
 // added above appears in Settings on its own, rather than existing but being unreachable.
 const THEMES=Object.keys(PALETTES);
-const THEME_LABELS={dark:"Dark",light:"Light",amarr:"Amarr",sansha:"Sansha",intaki:"Intaki"};
+const THEME_LABELS={dark:"Dark",light:"Light",amarr:"Amarr",sansha:"Sansha",intaki:"Intaki",anoikis:"Anoikis",sisters:"Sisters"};
 const C=new Proxy({},{ get(_,prop){ return PALETTES[_theme][prop]; } });
 
 // Saira, the bundled face (declared in index.css). It is now the app's base family, so spreading this
@@ -128,4 +174,4 @@ const C=new Proxy({},{ get(_,prop){ return PALETTES[_theme][prop]; } });
 const DISPLAY={fontFamily:"var(--display)"};
 
 // EVE damage type colours: EM=blue, Thermal=red, Kinetic=green, Explosive=orange
-export { C, DISPLAY, THEMES, THEME_LABELS, setTheme, getTheme };
+export { C, DISPLAY, THEMES, THEME_LABELS, setTheme, getTheme, isLightTheme, onLight, glyphFilter };

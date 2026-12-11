@@ -1,7 +1,7 @@
 // The two main fitting tabs (FitTab, StatsTab).
 
 import { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
-import { C } from "../theme.js";
+import { C, onLight, glyphFilter } from "../theme.js";
 import { eveIcon } from "../lib/icons.js";
 import { TYPES, tidByName, calcFitStats, computeFitCostRatios, peakRegen, PEAK_REGEN_AT_PCT, isT3Cruiser, t3cSlotLayout, usesTurretHardpoint, usesLauncherHardpoint } from "../calc.js";
 import { DMG, DOUBLE_TAP_MS, STATE_COLORS, STATE_GLOW, STATE_LABELS, cargoVolume, computeDisplayRows, defaultChargeFor, isAssaultDamageControl, isMicroJumpDrive, fmtN, gestureTarget, haptic, moduleByName, moduleTakesCharges, shipTraits, slotIcons, validStatesFor, canLoadCharge, loadedChargeCount } from "../lib/core.js";
@@ -777,7 +777,7 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,skills,implan
             <div style={dense
               ?{display:"flex",alignItems:"center",gap:8,padding:"3px 12px",background:C.surfaceAlt,borderBottom:`1px solid ${C.border}`,borderTop:`1px solid ${C.border}`}
               :{display:"flex",alignItems:"center",gap:8,padding:"7px 4px"}}>
-              <img src={(slotIcons??{})[sec.key==="rigs"?"rig":sec.key==="subsystems"?"subsystem":sec.key]} style={{width:12,height:12,objectFit:"contain",filter:"brightness(10)",marginRight:2}} alt=""/>
+              <img src={(slotIcons??{})[sec.key==="rigs"?"rig":sec.key==="subsystems"?"subsystem":sec.key]} style={{width:12,height:12,objectFit:"contain",filter:onLight()?glyphFilter():"brightness(10)",marginRight:2}} alt=""/>
               <span style={{fontSize:12,fontWeight:700,color:C.text}}>{sec.label}</span>
               {/* Orphans excluded: the badge is how many slots the SHIP has, and a module stranded
                   past the end of the rack is being kept, not fitted. Counting it made the rack read

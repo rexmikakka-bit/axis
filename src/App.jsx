@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { calcFitStats, TYPES, tidByName, isT3Cruiser, t3cSlotLayout } from "./calc.js";
 import { getGlobalCss, lookupShip, haptic, parseEFT, readClipboardText } from "./lib/core.js";
 import "./dogma-engine-init.js";
-import { C } from "./theme.js";
+import { C, isLightTheme } from "./theme.js";
 import { useFitSession } from "./use-fit-session.js";
 import { ImportFitSheet, initKeyboardTracking } from "./components/ui.jsx";
 import { SnapshotModal } from "./components/snapshot.jsx";
@@ -72,9 +72,9 @@ export default function App(){
       // Capacitor's style names the CONTENT colour, not the background: "DARK" content reads on a
       // light bar, so it's what our dark theme (light content on the OS bar) needs called "LIGHT",
       // and vice versa for the light theme's dark-on-light bar. Confirmed empirically on-device.
-      // Tested against "light" rather than "dark" so every palette that isn't the light one gets
-      // light bar content by default — which is what any new dark theme will want.
-      if(SB){SB.setStyle?.({style:resolvedTheme==="light"?"LIGHT":"DARK"});SB.setOverlaysWebView?.({overlay:true});}
+      // Asks isLightTheme rather than testing for "dark", so a new dark theme gets light bar content
+      // by default; a new LIGHT theme has to be added to LIGHT_THEMES in theme.js.
+      if(SB){SB.setStyle?.({style:isLightTheme(resolvedTheme)?"LIGHT":"DARK"});SB.setOverlaysWebView?.({overlay:true});}
       Cap.Plugins?.SplashScreen?.hide?.();
     }catch(e){}
   },[resolvedTheme]);
