@@ -663,7 +663,7 @@ export default {
   "Syncing…": "동기화 중…",
   "System": "시스템",
   "System Effects": "성계 효과",
-  "System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha and Intaki are dark themes, in imperial gold, Nation oxblood and cold slate.": "「시스템」은 기기의 라이트/다크 설정을 따르고, 나머지는 설정과 무관하게 테마를 고정합니다. Amarr, Sansha, Intaki는 각각 제국의 금색, 네이션의 검붉은색, 차가운 슬레이트색의 다크 테마입니다.",
+  "System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha, Intaki and Anoikis are dark themes, in imperial gold, Nation oxblood, cold slate and wormhole lilac.": "「시스템」은 기기의 라이트/다크 설정을 따르고, 나머지는 설정과 무관하게 테마를 고정합니다. Amarr, Sansha, Intaki, Anoikis는 각각 제국의 금색, 네이션의 검붉은색, 차가운 슬레이트색, 웜홀의 라일락색 다크 테마입니다.",
   "Tag": "태그",
   "Tag this fit": "이 피팅에 태그 달기",
   "Tags": "태그",

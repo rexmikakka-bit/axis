@@ -108,7 +108,23 @@ const INTAKI_PALETTE={
   high:"#a78bfa",mid:"#4f8ef7",low:"#22d3ee",rig:"#34d399",
   offline:"#4a5566",online:"#7d8b9c",active:"#1ded96",overheat:"#f97316",
 };
-const PALETTES={dark:DARK_PALETTE,light:LIGHT_PALETTE,amarr:AMARR_PALETTE,sansha:SANSHA_PALETTE,intaki:INTAKI_PALETTE};
+// Anoikis: violet-tinted blue-black under a pale lilac, wormhole space at night. It takes the one free
+// lane Sansha's notes name (255->360), at 281 — but only 26 degrees from `high` at 255, so the split is
+// Sansha's trick again: saturation 0.44 against high's 0.92, a dusty lilac beside a vivid violet. Do
+// not "enrich" the accent toward purple; that is exactly what makes it read as a high-slot label.
+//
+// Contrast on surface: accent 8.7:1, textMid 7.1:1, textMute 5.5:1 (5.1:1 on surfaceAlt). Everything
+// semantic is the dark palette's, and like Intaki there is no DMG_COLORS entry — the background moved
+// cool, so the dark damage set reads correctly through the ??-fallback.
+const ANOIKIS_PALETTE={
+  bg:"#0a0910",surface:"#12111c",surfaceAlt:"#1a1826",border:"#2a2738",borderStrong:"#3a3650",
+  text:"#eeebf5",textMid:"#a19cb4",textMute:"#8d88a3",
+  accent:"#cba6dc",accentLight:"rgba(203,166,220,0.12)",accentBorder:"rgba(203,166,220,0.35)",
+  warning:"#f59e0b",danger:"#ef4444",success:"#22c55e",
+  high:"#a78bfa",mid:"#4f8ef7",low:"#22d3ee",rig:"#34d399",
+  offline:"#4a4658",online:"#7f7a92",active:"#1ded96",overheat:"#f97316",
+};
+const PALETTES={dark:DARK_PALETTE,light:LIGHT_PALETTE,amarr:AMARR_PALETTE,sansha:SANSHA_PALETTE,intaki:INTAKI_PALETTE,anoikis:ANOIKIS_PALETTE};
 let _theme="dark";
 // Guarded against the palette map rather than a literal list, so adding a palette above is the only
 // edit a new theme needs here. An unknown name is ignored, which keeps a stale stored pref from
@@ -118,7 +134,7 @@ function getTheme(){ return _theme; }
 // The pickable set, in the order the settings screen shows it. Derived from PALETTES so a palette
 // added above appears in Settings on its own, rather than existing but being unreachable.
 const THEMES=Object.keys(PALETTES);
-const THEME_LABELS={dark:"Dark",light:"Light",amarr:"Amarr",sansha:"Sansha",intaki:"Intaki"};
+const THEME_LABELS={dark:"Dark",light:"Light",amarr:"Amarr",sansha:"Sansha",intaki:"Intaki",anoikis:"Anoikis"};
 const C=new Proxy({},{ get(_,prop){ return PALETTES[_theme][prop]; } });
 
 // Saira, the bundled face (declared in index.css). It is now the app's base family, so spreading this

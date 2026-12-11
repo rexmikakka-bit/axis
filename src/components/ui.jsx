@@ -460,6 +460,7 @@ const RESOURCE_COLORS={
   amarr: {pg:"#e8564f",cpu:"#4cc6d8",cal:"#a89880"},
   sansha:{pg:"#ef5350",cpu:"#4ec8e8",cal:"#a89a99"},
   intaki:{pg:"#ef5f55",cpu:"#4fc4ec",cal:"#97a6b8"},
+  anoikis:{pg:"#ef5f55",cpu:"#4fc4ec",cal:"#a19cb4"},
 };
 // Read at call time, not module scope: the palettes are live and a theme switch has to be picked up
 // on the next render, same reasoning as C's Proxy.
