@@ -104,7 +104,7 @@ function InterfaceSection({ s, bd }) {
         {[["system", t("System")], ...THEMES.map(k => [k, k === "dark" ? t("Dark") : k === "light" ? t("Light") : (THEME_LABELS[k] ?? k)])].map(([k, l]) =>
           <Choice key={k} on={(s.themePref ?? "system") === k} onClick={() => s.setThemePref?.(k)}>{l}</Choice>)}
       </Choices>
-      <Note>{t("System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha, Intaki and Anoikis are dark themes, in imperial gold, Nation oxblood, cold slate and wormhole lilac.")}</Note>
+      <Note>{t("System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha, Intaki and Anoikis are dark themes, in imperial gold, Nation oxblood, cold slate and wormhole lilac. CONCORD and Sisters are light, in navy and crimson.")}</Note>
       <Heading>{t("Workspace background")}</Heading>
       {bd ? <div style={{ margin: "0 -16px" }}><BackdropControls bd={bd} /></div>
           : <Note>{t("The workspace background is set from the main Axis window.")}</Note>}
