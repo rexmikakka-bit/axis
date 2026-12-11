@@ -436,9 +436,8 @@ const DMG_COLORS={
   // dark theme's cool #cbd5e1 reads as a blue cast. The other three are the dark palette's — thermal
   // in particular stays at pure #ef4444, which is the same reason `danger` does (see theme.js).
   sansha:{em:"#60a5fa",th:"#ef4444",kin:"#d0c8c6",exp:"#f97316"},
-  // The two other light themes need light's darkened set; the dark fallback washes out on white.
-  // Sisters warms kinetic's slate for its rose-tinted ground, the mirror of what Sansha does on dark.
-  concord:{em:"#2f6fe0",th:"#dc2626",kin:"#475569",exp:"#c2410c"},
+  // Sisters needs light's darkened set; the dark fallback washes out on white. Kinetic's slate is
+  // warmed for its rose-tinted ground, the mirror of what Sansha does on dark.
   sisters:{em:"#2f6fe0",th:"#dc2626",kin:"#57504f",exp:"#c2410c"},
 };
 // Falls back to dark rather than indexing straight in: this is read on every damage-profile render,

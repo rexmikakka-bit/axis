@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { C, DISPLAY } from "../theme.js";
+import { C, DISPLAY, onLight } from "../theme.js";
 import { eveIcon, eveRender } from "../lib/icons.js";
 import { haptic, lookupShip, navIcons } from "../lib/core.js";
 import { fitToEFT } from "../lib/eft-export.js";
@@ -302,7 +302,7 @@ export function AppHeader({onHamburger,activeFit,onShipInfo,skillCheck,onSkillGa
   // scrolling in App.jsx, and shrinks the header to a single compact line rather than shortening it
   // permanently. The background still runs to the physical top of the screen while the content is
   // inset by env(safe-area-inset-top), so the status bar sits on the header's own surface colour.
-  return(<div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,
+  return(<div style={{background:C.chrome??C.surface,borderBottom:C.chromeRule?`2px solid ${C.chromeRule}`:`1px solid ${C.border}`,
                       padding:collapsed?"0 14px 6px":"14px 14px 12px",
                       paddingTop:`calc(${collapsed?"6px":"14px"} + env(safe-area-inset-top, 0px))`,
                       transition:"padding .2s cubic-bezier(.22,.61,.36,1)"}}>
@@ -314,7 +314,7 @@ export function AppHeader({onHamburger,activeFit,onShipInfo,skillCheck,onSkillGa
             the eyebrow exists to label the hull name underneath it, and with no hull there is
             nothing to label, just the name printed twice. */}
         {activeFit?.ship&&
-        <div style={{fontSize:10,fontWeight:700,color:C.textMute,letterSpacing:.8,textTransform:"uppercase",
+        <div style={{fontSize:10,fontWeight:700,color:C.chromeRule??C.textMute,letterSpacing:.8,textTransform:"uppercase",
                      maxHeight:collapsed?0:20,opacity:collapsed?0:1,lineHeight:1.6,overflow:"hidden",marginBottom:collapsed?0:2,
                      transition:"max-height .2s ease, opacity .15s ease, margin-bottom .2s ease"}}>Axis</div>}
         {/* lineHeight 1.2 left the line box 1px shorter than the glyphs need, and `overflow:hidden`
@@ -387,13 +387,17 @@ export function BottomNav({active,onChange,badges}){
   // the whole of Android's breathing room, and the labels and active-tab indicator pressed straight
   // against the WebView edge. 10px floor, and the buttons carry a little more of their own padding so
   // the row is not relying on the inset for its internal spacing at all.
-  return(<div style={{display:"flex",background:C.surface,borderTop:`1px solid ${C.border}`,paddingBottom:"max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px))"}}>
+  // CCP's icons are pale renders made for a dark client: on white, half opacity left the drone and
+  // implant icons as faint smudges. Light palettes dim inactive tabs less and give every icon a soft
+  // dark edge so its silhouette holds against the bar.
+  const light=onLight();
+  return(<div style={{display:"flex",background:C.chrome??C.surface,borderTop:C.chromeRule?`2px solid ${C.chromeRule}`:`1px solid ${C.border}`,paddingBottom:"max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px))"}}>
     {/* `nav`, not `t` — the map parameter would shadow the translate function imported above. */}
-    {tabs.map(nav=>{const ovTid=NAV_ICON_TYPEIDS[nav.navKey];const src=ovTid?eveIcon(ovTid,64):(navIcons?.[nav.navKey]??'');const dim=active===nav.key?1:0.5;
+    {tabs.map(nav=>{const ovTid=NAV_ICON_TYPEIDS[nav.navKey];const src=ovTid?eveIcon(ovTid,64):(navIcons?.[nav.navKey]??'');const dim=active===nav.key?1:light?0.8:0.5;
       const count=badges?.[nav.key];
       return(<button key={nav.key} onClick={()=>{haptic("selection");onChange(nav.key);}} style={{flex:1,padding:"8px 0 6px",background:"none",border:"none",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
       <div style={{position:"relative"}}>
-        <img src={nav.navKey==="effects"?BOOSTER_ICON:src} width={22} height={22} alt="" style={{objectFit:"contain",opacity:dim}} onError={e=>{e.target.style.visibility="hidden";}}/>
+        <img src={nav.navKey==="effects"?BOOSTER_ICON:src} width={22} height={22} alt="" style={{objectFit:"contain",opacity:dim,filter:light?"drop-shadow(0 0 1px rgba(0,0,0,.55))":"none"}} onError={e=>{e.target.style.visibility="hidden";}}/>
         {/* Pyfa-style: a count only shows for things currently switched ON (or, for cargo/implants,
             simply present — neither has an on/off state to filter by). Zero hides the badge rather
             than showing "0", so an idle tab stays visually quiet. */}

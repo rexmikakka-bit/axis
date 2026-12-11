@@ -662,7 +662,7 @@ export default {
   "Syncing…": "正在同步…",
   "System": "系统",
   "System Effects": "星系效应",
-  "System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha, Intaki and Anoikis are dark themes, in imperial gold, Nation oxblood, cold slate and wormhole lilac. CONCORD and Sisters are light, in navy and crimson.": "“系统”会随设备的浅色／深色设置切换，其余选项则固定应用主题。Amarr、Sansha、Intaki 与 Anoikis 为深色主题，分别采用帝国金、国度暗红、冷灰蓝与虫洞淡紫。CONCORD 与 Sisters 为浅色主题，分别采用海军蓝与绯红。",
+  "System follows your device's light/dark setting; the rest pin the app regardless. Amarr, Sansha, Intaki and Anoikis are dark themes, in imperial gold, Nation oxblood, cold slate and wormhole lilac. Sisters is light, in crimson.": "“系统”会随设备的浅色／深色设置切换，其余选项则固定应用主题。Amarr、Sansha、Intaki 与 Anoikis 为深色主题，分别采用帝国金、国度暗红、冷灰蓝与虫洞淡紫。Sisters 为浅色主题，采用绯红。",
   "Tag": "标签",
   "Tag this fit": "为该装配添加标签",
   "Tags": "标签",

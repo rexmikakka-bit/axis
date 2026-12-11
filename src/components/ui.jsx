@@ -18,7 +18,7 @@ import { fetchListings } from '../lib/mutamarket-client.js';
 import { stationIndexFor, withStations } from '../lib/mutamarket-contracts.js';
 import { readMarketSettings, writeMarketSettings, marketStationId } from '../lib/market-settings.js';
 import { createPortal } from "react-dom";
-import { C, getTheme } from "../theme.js";
+import { C, getTheme, onLight } from "../theme.js";
 import { eveIcon } from "../lib/icons.js";
 import { metaOf, META_COLORS, META_ORDER } from "../lib/meta.js";
 import { DAMAGE_PROFILES } from "../data/damage-profiles.js";
@@ -461,7 +461,6 @@ const RESOURCE_COLORS={
   sansha:{pg:"#ef5350",cpu:"#4ec8e8",cal:"#a89a99"},
   intaki:{pg:"#ef5f55",cpu:"#4fc4ec",cal:"#97a6b8"},
   anoikis:{pg:"#ef5f55",cpu:"#4fc4ec",cal:"#a19cb4"},
-  concord:{pg:"#c8352c",cpu:"#0d7ea8",cal:"#4a5568"},
   sisters:{pg:"#c8352c",cpu:"#0d7ea8",cal:"#5c4f52"},
 };
 // Read at call time, not module scope: the palettes are live and a theme switch has to be picked up
@@ -595,11 +594,13 @@ function ResourceStrip({ship,slots,skills,implants,boosters,drones,factorInReloa
       {(turretsTotal>0||launchTotal>0)&&<div style={{display:"flex",gap:10,marginTop:5,alignItems:"center",lineHeight:1}}>
         {turretsTotal>0&&<div style={{display:"flex",alignItems:"center",gap:3}}>
           <span style={{fontSize:9,color:C.high,fontWeight:700}}>T</span>
-          <div style={{display:"flex",gap:2}}>{Array.from({length:turretsTotal},(_,i)=><div key={i} style={{width:6,height:6,borderRadius:2,background:(turretsUsed>i)?C.high:`${C.high}30`}}/>)}</div>
+          {/* An empty dot at 19% alpha is enough on near-black and nearly white-on-white on a light
+              palette, so the light ones get the same 35% the resource tracks above use. */}
+          <div style={{display:"flex",gap:2}}>{Array.from({length:turretsTotal},(_,i)=><div key={i} style={{width:6,height:6,borderRadius:2,background:(turretsUsed>i)?C.high:`${C.high}${onLight()?"59":"30"}`}}/>)}</div>
         </div>}
         {launchTotal>0&&<div style={{display:"flex",alignItems:"center",gap:3}}>
           <span style={{fontSize:9,color:C.mid,fontWeight:700}}>L</span>
-          <div style={{display:"flex",gap:2}}>{Array.from({length:launchTotal},(_,i)=><div key={i} style={{width:6,height:6,borderRadius:2,background:(launchUsed>i)?C.mid:`${C.mid}30`}}/>)}</div>
+          <div style={{display:"flex",gap:2}}>{Array.from({length:launchTotal},(_,i)=><div key={i} style={{width:6,height:6,borderRadius:2,background:(launchUsed>i)?C.mid:`${C.mid}${onLight()?"59":"30"}`}}/>)}</div>
         </div>}
       </div>}
       {children}
