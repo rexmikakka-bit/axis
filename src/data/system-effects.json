@@ -1396,6 +1396,16 @@
     "modifyingAttributeID": 1483,
     "skillTypeID": 55033
    }
+  ],
+  "13098": [
+   {
+    "func": "LocationGroupModifier",
+    "domain": "shipID",
+    "operation": 2,
+    "modifiedAttributeID": 6543,
+    "modifyingAttributeID": 6548,
+    "groupID": 5140
+   }
   ]
  },
  "inert": {

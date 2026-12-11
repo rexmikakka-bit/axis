@@ -24,7 +24,7 @@ import { metaOf, META_COLORS, META_ORDER } from "../lib/meta.js";
 import { DAMAGE_PROFILES } from "../data/damage-profiles.js";
 import { TARGET_PROFILES } from "../data/target-profiles.js";
 import mutaplasmidData from "../data/mutaplasmids.json";
-import { TYPES, tidByName, calcFitStats, subsystemsForHull , usesTurretHardpoint, usesLauncherHardpoint } from "../calc.js";
+import { TYPES, tidByName, calcFitStats, subsystemsForHull , usesTurretHardpoint, usesLauncherHardpoint, REACTIVE_HARDENER_GROUPS } from "../calc.js";
 import { DMG, DMG_COLOR, DOUBLE_TAP_MS, MUTA_BY_NAME, MUTA_BY_TYPE, OFF_MARKET_MODULES, REAL_MODULE_BROWSER, REAL_STRUCTURE_MODULE_BROWSER, STATE_COLORS, STATE_GLOW, STATE_LABELS, getCompatibleCharges, groupChargesForBrowser, haptic, moduleByName, moduleTakesCharges, moduleVariations, shipTraits, validStatesFor, variantsOf, mutaAttrRanges, snapToBase, parseEFT, readClipboardText, fitCostRatioOf, fitCostFits, variantCostFits, canLoadCharge } from "../lib/core.js";
 import { jargonSearch } from "../lib/jargon.js";
 import { fmtResource, fmtPriceAge, fmtMarginPct } from "../lib/fmt.js";
@@ -2753,8 +2753,10 @@ function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onRepl
   const[rahQuery,setRahQuery]=useState("");
   const[rahOpen,setRahOpen]=useState(false);
   const _modTakesCharges=moduleTakesCharges(mod.typeID,mod.name);
-  // Reactive Armor Hardener: gets a "Reactive" tab to choose its adaptation pattern.
-  const _isRAH=((TYPES[mod.typeID]??TYPES[String(mod.typeID)])?.gn??(TYPES[mod.typeID]??TYPES[String(mod.typeID)])?.groupName)==="Armor Resistance Shift Hardener";
+  // Reactive Armor/Shield Hardener: gets a "Reactive" tab to choose its adaptation pattern.
+  const _rahGroup=(TYPES[mod.typeID]??TYPES[String(mod.typeID)])?.gn??(TYPES[mod.typeID]??TYPES[String(mod.typeID)])?.groupName;
+  const _isRAH=REACTIVE_HARDENER_GROUPS.has(_rahGroup);
+  const _isRSH=_rahGroup==="Reactive Shield Hardener";
   const tabs=[...((mod.type==="weapon"||mod.type==="capbooster"||_modTakesCharges)?["state","charge","info","variations"]:["state","info","variations"]),...(_hasMuta?["mutate"]:[])];
   // Built inside the component, so it is rebuilt every render and a plain t() is correct. The KEYS
   // are the stable tab ids and stay English — only the values are shown.
@@ -2797,10 +2799,10 @@ function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onRepl
           const q=rahQuery.trim().toLowerCase();
           return(<div>
             <div style={{height:1,background:C.border,margin:"14px 0 12px"}}/>
-            {/* "Reactive Armor Hardener" is the module's own CCP name and stays English. */}
-            <div style={{fontSize:11,color:C.textMute,marginBottom:10}}>{t("Reactive Armor Hardener adaptation")}</div>
+            {/* "Reactive Armor/Shield Hardener" is the module's own CCP name and stays English. */}
+            <div style={{fontSize:11,color:C.textMute,marginBottom:10}}>{_isRSH?t("Reactive Shield Hardener adaptation"):t("Reactive Armor Hardener adaptation")}</div>
             <Opt active={isFit} onClick={()=>onUpdateMod({...mod,rahPattern:"fit"})} title={t("Fit Pattern")} sub={t("Adapts to the damage profile selected in the Resistances tab")}/>
-            <Opt active={isDisable} onClick={()=>onUpdateMod({...mod,rahPattern:"disable"})} title={t("Do Not Adapt")} sub={t("Even 15% spread across all four armor resists")}/>
+            <Opt active={isDisable} onClick={()=>onUpdateMod({...mod,rahPattern:"disable"})} title={t("Do Not Adapt")} sub={_isRSH?t("Even 15% spread across all four shield resists"):t("Even 15% spread across all four armor resists")}/>
             {/* Collapsed by default. Fit Pattern and Do Not Adapt cover almost every use; the
                 full ammo/NPC list is a long scroll that used to push them off the top. */}
             <div onClick={()=>setRahOpen(o=>!o)} style={{display:"flex",alignItems:"center",justifyContent:"space-between",cursor:"pointer",margin:"14px 0 8px"}}>

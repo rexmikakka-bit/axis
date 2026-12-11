@@ -8,7 +8,7 @@
 //
 // Pure core (`runMigrations`) is React- and DOM-free so the regression suite can exercise it in Node.
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const SCHEMA_KEY = "pyfa-schema-version";
 // Saved fits are `pyfa-*`; app preferences, ESI tokens and graph state were `visviva_*` before the
 // rename to Axis and are `axis_*` after it. All three prefixes must be snapshotted, or migration v1
@@ -97,6 +97,33 @@ export const MIGRATIONS = [
       const raw = store[k];
       if (k === SCHEMA_KEY || typeof raw !== "string" || !hit.test(raw)) continue;
       try { store[k] = JSON.stringify(walk(JSON.parse(raw))); } catch {}
+    }
+  },
+
+  // (v4 -> v5) 24.02 renames (client build 3798390). CCP renamed typeID 97955 "Imperial Navy Stasis
+  // Webifier" to "Compact Imperial Navy Stasis Webifier" and reused the old name for a NEW web, 98845.
+  // Every saved one is the Compact: 98845 did not exist before this build. Left alone, the slot would
+  // keep the Compact's stats under the new web's name, and an EFT export would hand the game the wrong
+  // module. 98168 "Conquest Salvager" became "Sver's Modified Salvager". Only a `name` is rewritten, and
+  // only beside the renamed item's own typeID (every saved slot and cargo row carries one), so a fit
+  // titled after the module is never touched. The table is history and never changes.
+  (store) => {
+    const RENAMED = {
+      "Imperial Navy Stasis Webifier": [97955, "Compact Imperial Navy Stasis Webifier"],
+      "Conquest Salvager": [98168, "Sver's Modified Salvager"],
+    };
+    const hit = /Imperial Navy Stasis Webifier|Conquest Salvager/;
+    const walk = (v) => {
+      if (Array.isArray(v)) { v.forEach(walk); return; }
+      if (!v || typeof v !== "object") return;
+      const r = typeof v.name === "string" && RENAMED[v.name];
+      if (r && Number(v.typeID) === r[0]) v.name = r[1];
+      for (const k of Object.keys(v)) walk(v[k]);
+    };
+    for (const k of Object.keys(store)) {
+      const raw = store[k];
+      if (k === SCHEMA_KEY || typeof raw !== "string" || !hit.test(raw)) continue;
+      try { const v = JSON.parse(raw); walk(v); store[k] = JSON.stringify(v); } catch {}
     }
   },
 ];

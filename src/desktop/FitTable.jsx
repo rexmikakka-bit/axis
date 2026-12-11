@@ -2,7 +2,7 @@ import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useSta
 import { C } from "../theme.js";
 import { t } from "../lib/i18n.js";
 import { eveIcon } from "../lib/icons.js";
-import { TYPES, tidByName } from "../calc.js";
+import { TYPES, tidByName, REACTIVE_HARDENER_GROUPS } from "../calc.js";
 import { DMG, STATE_COLORS, STATE_GLOW, STATE_LABELS, MUTA_BY_TYPE, getCompatibleCharges, canLoadCharge, groupChargesForBrowser, gestureTarget, DOUBLE_TAP_MS } from "../lib/core.js";
 import { metaOf } from "../lib/meta.js";
 import { variantSwapPatch } from "../lib/fit-ops.js";
@@ -291,6 +291,8 @@ export function FitTable({ api }) {
       setSlots(prev => ({ ...prev, [secKey]: prev[secKey].map(m => ids.has(m.id) ? { ...m, ...chargePatch(m, c) } : m) })); };
     const unloadFrom = (secKey, row) => { const ids = new Set(row.groupIds ?? [row.id]);
       setSlots(prev => ({ ...prev, [secKey]: prev[secKey].map(m => ids.has(m.id) ? { ...m, ammo: null, charges: undefined, maxCharges: undefined } : m) })); };
+    // The row's loaded round, as many as the hold's free m³ takes.
+    const fillWith = (row) => { const name = bareAmmo(row.ammo); items.fillCargo({ name, typeID: tidByName(name) }); };
     const SEC_NAME = { high: "high", mid: "mid", low: "low", rigs: "rig", services: "service" };
     const copyRow = (secKey, row) => {
       const src = (slots[secKey] ?? []).find(m => m.id === row.id);
@@ -353,8 +355,9 @@ export function FitTable({ api }) {
         ].filter(Boolean) },
         row.ammo && { label: t("Show charge info…"), onSelect: () => insp.inspect(chargeTarget(insp.fitRef, secKey, row.id), "info") },
         row.ammo && tidByName(bareAmmo(row.ammo)) && { label: t("Show charge in market"), onSelect: () => items.showInMarket(tidByName(bareAmmo(row.ammo))) },
+        row.ammo && tidByName(bareAmmo(row.ammo)) && { label: t("Fill cargo with charge"), onSelect: () => fillWith(row) },
         takesCharges && { divider: true },
-        (TYPES[row.typeID] ?? TYPES[String(row.typeID)])?.gn === "Armor Resistance Shift Hardener" && { label: t("Adaptation…"), onSelect: () => inspectRow(secKey, row, "rah") },
+        REACTIVE_HARDENER_GROUPS.has((TYPES[row.typeID] ?? TYPES[String(row.typeID)])?.gn) && { label: t("Adaptation…"), onSelect: () => inspectRow(secKey, row, "rah") },
         { label: t("Show info…"), onSelect: () => inspectRow(secKey, row, "info") },
         // pyfa's Variations ▸ list on hover, every non-abyssal variant by meta level, a click swapping it
         // in (the whole row, as the Variations window does); a click on Variations itself opens that window.
@@ -449,6 +452,7 @@ export function FitTable({ api }) {
           { divider: true },
           { label: t("Show charge info…"), hint: t("double-click"), onSelect: () => insp.inspect(chargeTarget(insp.fitRef, chargeMenu.secKey, chargeMenu.row.id), "info") },
           tidByName(bareAmmo(chargeMenu.row.ammo)) && { label: t("Show in market"), onSelect: () => items.showInMarket(tidByName(bareAmmo(chargeMenu.row.ammo))) },
+          tidByName(bareAmmo(chargeMenu.row.ammo)) && { label: t("Fill cargo with charge"), onSelect: () => fillWith(chargeMenu.row) },
           { divider: true },
           { label: chargeMenu.row.count > 1 ? t("Unload charge from all {n}", { n: chargeMenu.row.count }) : t("Unload charge"), danger: true, onSelect: () => chargeMenu.unload() },
         ]} />}

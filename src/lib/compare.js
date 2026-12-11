@@ -21,6 +21,7 @@
 import { TYPES, ATTR_ID_TO_NAME, attrHighIsGood } from '../calc.js';
 import { EFFECTS_DATA } from '../dogma-engine-init.js';
 import { compareByMeta } from './meta.js';
+import { SET_MARKERS } from './synchronizer.js';
 
 // name -> attributeID, so a runtime attrs map keyed by NAME can still reach CCP's highIsGood flag.
 const ATTR_NAME_TO_ID = {};
@@ -82,12 +83,10 @@ const ID_VALUED_RE = /^(canFitShipType\d+|canFitShipGroup\d+|chargeGroup\d+|fits
  */
 const NPC_FACING_RE = /^entityCapacitorLevel/;
 
-/**
- * The Synchronizer set marker (rigSet<Faction>Module = 1 on every faction module, Fractured Skies).
- * Present on the faction variants and absent on the rest, so it scores the maximum possible spread
- * and pushed a webifier's range off the list. It says which rig the module feeds, not what it does.
- */
-const SET_MARKER_RE = /^rigSet.+Module$/;
+// The Synchronizer set markers (SET_MARKERS: rigSet<Faction>Module on every faction module since
+// Fractured Skies, cryostormSetModule on the Cryonic ones since 24.02) are left out too. Present on
+// some variants and absent on the rest, a marker scores the maximum possible spread and pushed a
+// webifier's range off the list. It says which rig the module feeds, not what it does.
 
 /**
  * SUBSYSTEMS are compared only on what they do to the fit's capacity.
@@ -148,7 +147,7 @@ export function differingAttributes(typeIDs, { limit = 6, extraAttrs = null } = 
   const keys = new Set();
   for (const m of maps) for (const k of Object.keys(m)) {
     if (subsystemMode) { if (SUBSYSTEM_FITTING_ATTRS.has(k)) keys.add(k); continue; }
-    if (IGNORED.has(k) || ID_VALUED_RE.test(k) || NPC_FACING_RE.test(k) || SET_MARKER_RE.test(k) || /^(meta|tech)Level/i.test(k)) continue;
+    if (IGNORED.has(k) || ID_VALUED_RE.test(k) || NPC_FACING_RE.test(k) || SET_MARKERS.has(k) || /^(meta|tech)Level/i.test(k)) continue;
     if (typeof m[k] === 'number' && Number.isFinite(m[k])) keys.add(k);
   }
   const scored = [];

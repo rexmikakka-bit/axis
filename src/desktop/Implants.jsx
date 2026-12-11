@@ -13,6 +13,7 @@ import { Empty, TYPE } from "./kit.jsx";
 import { fetchPrices } from "../prices.js";
 import { fmtResource } from "../lib/fmt.js";
 import { useItemDrop, DropHint, useItems } from "./items-context.jsx";
+import { variantMenuItems } from "./variant-menu.jsx";
 
 // The desktop Implants window: the ten slots as a numbered list in two groups, a search across every
 // slot that fits straight into the right one, implant sets, and saved loadouts (save, load, rename,
@@ -52,7 +53,14 @@ export default function ImplantsPanel({ s }) {
   const filled = implants.filter(i => i.name !== EMPTY).length;
   const fitInto = (item) => { set(prev => prev.map(i => i.slot === item.slot ? { ...i, name: item.name, bonus: null } : i)); setQuery(""); };
   const fitSet = (st) => { set(prev => applyImplantSet(prev, st)); setQuery(""); };
-  const clearSlot = (slot) => set(prev => prev.map(i => i.slot === slot ? { ...i, name: EMPTY, bonus: null } : i));
+  // As the Fitting window's: hover Variations for the implant's other grades, a click swaps one into
+  // the same slot (the Variations window's own swap).
+  const variantsFor = (imp, slot) => {
+    const tid = imp.typeID ?? tidByName(imp.name);
+    return tid ? variantMenuItems(tid, { isCurrent: (v) => Number(v.typeID) === Number(tid),
+      onPick: (v, name) => set(prev => prev.map(i => i.slot === slot ? { ...i, name, bonus: null } : i)) }) : undefined;
+  };
+  const clearSlot = (slot) =>set(prev => prev.map(i => i.slot === slot ? { ...i, name: EMPTY, bonus: null } : i));
   const loadouts = s.implantLoadouts ?? [];
   // The loadout the fitted implants ARE: the saved one whose every slot matches, empty slots
   // included. Worked out rather than remembered, so changing one implant after loading drops the
@@ -140,7 +148,7 @@ export default function ImplantsPanel({ s }) {
                       ? [{ label: t("Add implant…"), hint: t("Double-click"), onSelect: () => browseSlot(n) }]
                       : [
                           { label: t("Show info"), onSelect: () => showDetail(imp, n, "info") },
-                          { label: t("Variations"), onSelect: () => showDetail(imp, n, "variations") },
+                          { label: t("Variations"), onSelect: () => showDetail(imp, n, "variations"), submenu: variantsFor(imp, n) },
                           (imp.typeID ?? tidByName(imp.name)) && { label: t("Show in market"), onSelect: () => itemOps.showInMarket(imp.typeID ?? tidByName(imp.name)) },
                           { label: t("Change implant…"), onSelect: () => browseSlot(n) },
                           implantSetMembers(imp.name) && { label: t("+ {set} set", { set: implantSetMembers(imp.name).setName }), onSelect: () => fitSet(implantSetMembers(imp.name)) },

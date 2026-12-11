@@ -15,6 +15,27 @@ import { t } from "./i18n.js";
 
 export const SYNCHRONIZER_GROUP = 5140;
 
+// Which Synchronizer set each module marker feeds, read from the marker effects themselves: each one
+// adds a module's marker (op 2) to a rig's rigSet<Set>Bonus. The marker's NAME is no guide. Fractured
+// Skies named them rigSet<Faction>Module, and 24.02's Cryonic modules carry cryostormSetModule for
+// rigSetCryostormBonus, which a name pattern silently missed.
+// isSetMarkerEffect(eid): the effect only writes set counts. SET_MARKERS: marker name -> set ("Cryostorm").
+const SET_BONUS_RE = /^rigSet(.+)Bonus$/;
+export const isSetMarkerEffect = (eid) => {
+  const ms = EFFECTS_DATA[eid]?.m ?? EFFECTS_DATA[String(eid)]?.m ?? [];
+  return ms.length > 0 && ms.every(m => SET_BONUS_RE.test(ATTR_META[m.modifiedAttributeID]?.n ?? ""));
+};
+export const SET_MARKERS = new Map();
+for (const eid of Object.keys(EFFECTS_DATA)) {
+  if (!isSetMarkerEffect(eid)) continue;
+  for (const m of EFFECTS_DATA[eid].m) {
+    const marker = ATTR_META[m.modifyingAttributeID]?.n;
+    if (marker) SET_MARKERS.set(marker, SET_BONUS_RE.exec(ATTR_META[m.modifiedAttributeID].n)[1]);
+  }
+}
+// The set a Synchronizer rig counts toward, from its rigSet<Set>Bonus attribute.
+export const setOfSyncAttr = (name) => SET_BONUS_RE.exec(name ?? "")?.[1] ?? null;
+
 // What a modified attribute is called on the page. Anything missing falls back to its own name.
 const TARGET_LABEL = {
   damageMultiplier: () => t("Damage"), missileDamageMultiplier: () => t("Missile damage"),
@@ -101,8 +122,8 @@ export function synchronizerBonuses(typeID) {
     if (!row.labels.includes(label)) row.labels.push(label);
     if (scope && !row.scopes.includes(scope)) row.scopes.push(scope);
   }
-  // What one fitted faction module adds: its rigSet<Faction>Module (1 for every one today).
-  const markerName = setAttr?.replace(/Bonus$/, "Module");
+  // What one fitted faction module adds: its set marker (1 for every one today).
+  const markerName = [...SET_MARKERS].find(([, set]) => set === setOfSyncAttr(setAttr))?.[0];
   const marker = markerName ? Object.values(TYPES).find(ty => ty?.attrs?.[markerName] != null) : null;
   return {
     faction: String(td.n ?? "").replace(/^(Small|Medium|Large|Capital|X-Large)\s+/, "").replace(/\s+Synchronizer$/, ""),

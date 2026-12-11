@@ -12,7 +12,7 @@
  * so App.jsx requires no modifications.
  */
 
-import { Fit, TYPES, typeIDByName, AID, EFFECTS_DATA, ATTR_META, DRONE_TYPES, setTrace, tracing } from './dogma-engine-init.js';
+import { Fit, TYPES, typeIDByName, AID, EFFECTS_DATA, ATTR_META, DRONE_TYPES, REACTIVE_HARDENER_GROUPS, setTrace, tracing } from './dogma-engine-init.js';
 import alphaCloneData from './data/alpha-clone.json' with { type: 'json' };
 // Attribute ID → name map (inverse of AID), for abyssal/mutaplasmid attribute resolution.
 export const ATTR_ID_TO_NAME = {};
@@ -25,7 +25,7 @@ function getDroneByName(name) {
   }
   return name ? _droneNameIdx[name] ?? null : null;
 }
-export { TYPES, EFFECTS_DATA };
+export { TYPES, EFFECTS_DATA, REACTIVE_HARDENER_GROUPS };
 // No EFFECTS import — dogma-engine reads dogma-effects.json internally
 
 // Normalize TYPES to use numeric keys (JSON.parse always produces string keys)
@@ -2269,6 +2269,18 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
   const groupOverFitted = Object.entries(groupLimits)
     .filter(([gn, l]) => l.fitted && groupCounts[gn] > l.fitted)
     .map(([gn, l]) => ({ group: gn, cap: l.fitted, count: groupCounts[gn] }));
+  // The same groups over their ONLINE or ACTIVE ceiling. enforceGroupLimit keeps the editor inside
+  // them, but a fit can still arrive over: an import, a duplicated burst, or a Command Processor rig
+  // removed from under three online bursts (the cap drops, nothing is switched off). The worse of the
+  // two is reported once per group.
+  const groupOverState = [];
+  for (const [gn, l] of Object.entries(groupLimits)) {
+    const states = modItems.filter(({ fitItem }) => fitItem?.groupName === gn).map(({ slot }) => slot.state ?? 'active');
+    const online = states.filter(st => st === 'online' || st === 'active' || st === 'overheated').length;
+    const active = states.filter(st => st === 'active' || st === 'overheated').length;
+    if (l.online && online > l.online) groupOverState.push({ group: gn, cap: l.online, count: online, state: 'online' });
+    else if (l.active && active > l.active) groupOverState.push({ group: gn, cap: l.active, count: active, state: 'active' });
+  }
 
   // ── Booster side effects (user-toggled) ───────────────────────────────────
   // Each active booster may carry sideEffects: [{key, value, chance, enabled}].
@@ -2320,23 +2332,26 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
   // resonance burst (buff 13) coincides with an active RAH, re-run calculate() with the burst value
   // handed to the engine's RAH handler (it applies buff 13 before adapting). We then skip our own
   // buff-13 application below to avoid double-counting (the engine already put it on ship.attrs).
-  let engineAppliedArmorBurst = false;
-  const armorBurstEff = burstByType.get(13)?.value;
-  if (armorBurstEff) {
-    const hasActiveRAH = modItems.some(({ slot, fitItem }) =>
-      fitItem && isActive(slot.state) && (fitItem.effectIDs ?? []).includes(4928));
-    if (hasActiveRAH) {
-      fit._rahArmorBurstEff = armorBurstEff;
-      fit.calculate();
-      fit._rahArmorBurstEff = undefined;
-      engineAppliedArmorBurst = true;
-    }
+  // The Reactive Shield Hardener (effect 13096) does the same with the shield resonance burst (buff 10).
+  const engineAppliedBursts = new Set();
+  for (const [buffID, effectID, field] of [[13, 4928, '_rahArmorBurstEff'], [10, 13096, '_rahShieldBurstEff']]) {
+    const burstEff = burstByType.get(buffID)?.value;
+    if (!burstEff) continue;
+    const hasActive = modItems.some(({ slot, fitItem }) =>
+      fitItem && isActive(slot.state) && (fitItem.effectIDs ?? []).includes(effectID));
+    if (!hasActive) continue;
+    fit[field] = burstEff;
+    engineAppliedBursts.add(buffID);
+  }
+  if (engineAppliedBursts.size) {
+    fit.calculate();
+    fit._rahArmorBurstEff = fit._rahShieldBurstEff = undefined;
   }
 
   // Apply ship-attribute buffs (resonances, HP, sig, agility, sensor strength, scan res, etc.)
   // BEFORE we snapshot resists/HP below. Module-targeted buffs are applied later.
   for (const [buffID, b] of burstByType) {
-    if (buffID === 13 && engineAppliedArmorBurst) continue; // already on ship.attrs from the RAH pass
+    if (engineAppliedBursts.has(buffID)) continue; // already on ship.attrs from the RAH pass
     const def = WARFARE_BUFFS[buffID];
     if (!def || !def.ship || !b.value) continue;
     const src = tracing() ? burstSource(b) : null;
@@ -3817,9 +3832,9 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
       continue;
     }
 
-    // Reactive Armor Hardener: expose the adapted per-type resonances (set on the engine module
-    // during calculate()) so the UI can show the module's current resistance split.
-    if ((fitItem.groupName === 'Armor Resistance Shift Hardener') && Array.isArray(fitItem._rahAdapted)) {
+    // Reactive Armor/Shield Hardener: expose the adapted per-type resonances (set on the engine
+    // module during calculate()) so the UI can show the module's current resistance split.
+    if (REACTIVE_HARDENER_GROUPS.has(fitItem.groupName) && Array.isArray(fitItem._rahAdapted)) {
       // resist contribution per type = 1 - resonance (em, th, kin, exp), as percentages.
       const adapted = fitItem._rahAdapted;
       slotEngineStats.set(slot, {
@@ -4783,6 +4798,7 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
     // Per-GROUP "how many may run at once / be fitted" limits — see where they're built above.
     groupLimits,
     groupOverFitted,
+    groupOverState,
 
     // Graph helpers
     optMult: optMultOut, trkMult: trkMultOut, fallMult: fallMultOut,

@@ -71,6 +71,7 @@ export default function CargoPanel({ s, capacity }) {
             { label: t("Show info"), disabled: !tid, onSelect: () => setInfo(tid) },
             variants && { label: t("Variations…"), onSelect: () => insp.inspect(typeTarget(tid), "variations"), submenu: variants },
             tid && { label: t("Show in market"), onSelect: () => itemOps.showInMarket(tid) },
+            !e.mutaplasmid && { label: t("Fill cargo"), disabled: over, onSelect: () => itemOps.fillCargo({ name: e.name, typeID: tid, vol: e.vol }) },
             { divider: true },
             { label: t("Remove"), hint: t("double-click · Del"), danger: true, onSelect: () => remove(e.id) },
           ] });

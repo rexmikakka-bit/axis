@@ -286,6 +286,10 @@ export function fitIssues(cs, slots, drones) {
   if ((cs.droneBandwidth ?? 0) > 0 && d.bandwidth > cs.droneBandwidth + 0.01) issues.push({ sev: "err", msg: t("Drone bandwidth exceeded by {n} Mbit/s", { n: fr(d.bandwidth - cs.droneBandwidth) }) });
   if ((cs.maxActiveDrones ?? 0) > 0 && d.inSpace > cs.maxActiveDrones) issues.push({ sev: "err", msg: t("{n} drones in space — only {cap} can be launched", { n: d.inSpace, cap: cs.maxActiveDrones }) });
   for (const g of (cs.groupOverFitted ?? [])) issues.push({ sev: "err", msg: t("{count} {group} modules fitted — only {cap} allowed", { count: g.count, group: g.group, cap: g.cap === 1 ? t("one") : g.cap }) });
+  for (const g of (cs.groupOverState ?? [])) {
+    const v = { count: g.count, group: g.group, cap: g.cap === 1 ? t("one") : g.cap };
+    issues.push({ sev: "err", msg: g.state === "online" ? t("{count} {group} modules online — only {cap} allowed", v) : t("{count} {group} modules active — only {cap} allowed", v) });
+  }
   const bad = new Map();
   for (const sec of ["high", "mid", "low", "rigs", "services"]) for (const m of (slots?.[sec] ?? [])) {
     if (!m?.typeID || !m.ammo || m.type === "empty" || canLoadCharge(m.typeID, m.ammo)) continue;

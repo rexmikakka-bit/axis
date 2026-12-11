@@ -1,6 +1,6 @@
 import { TYPES, tidByName } from "../calc.js";
 import { REAL_MODULE_BROWSER, REAL_STRUCTURE_MODULE_BROWSER, OFF_MARKET_MODULES, REAL_DRONE_BROWSER, FIGHTER_CATALOG,
-         DRONE_FLIGHT, droneAddQty, cargoUnitVolume, canLoadCharge, IMPLANT_NAME_TO_SLOT, isBoosterName } from "../lib/core.js";
+         DRONE_FLIGHT, droneAddQty, cargoUnitVolume, cargoVolume, canLoadCharge, IMPLANT_NAME_TO_SLOT, isBoosterName } from "../lib/core.js";
 import { buildBoosterFromName } from "../components/effects.jsx";
 import { withBooster } from "../lib/booster-slots.js";
 import { t } from "../lib/i18n.js";
@@ -131,6 +131,15 @@ export function addCargo(s, item, qty = 1) {
     if (list.some(e => e.name === item.name)) return list.map(e => e.name === item.name ? { ...e, qty: e.qty + qty } : e);
     return [...list, { id: freshId(list), name: item.name, qty, vol: item.vol ?? cargoUnitVolume(item), icon: item.icon, typeID: item.typeID }];
   });
+}
+
+/** As many more of `item` as the hold's free m³ takes, onto its stack. Returns how many went in. */
+export function fillCargo(s, item, capacity) {
+  const unit = cargoUnitVolume(item);
+  const free = (capacity ?? 0) - cargoVolume(s.cargoItems);
+  const qty = unit > 0 ? Math.floor(free / unit + 1e-9) : 0;
+  if (qty > 0) addCargo(s, { ...item, vol: unit }, qty);
+  return Math.max(0, qty);
 }
 
 /** The slot patch the phone's charge tab writes: the round, and as many as the module holds. */

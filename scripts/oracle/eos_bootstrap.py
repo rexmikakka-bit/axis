@@ -33,7 +33,8 @@ _PYFA_ROOT = os.environ.get("PYFA_ROOT", os.path.join(_REPO_ROOT, "Pyfa-master")
 # whole bonus and reports weaponDps 799.8 where the correct answer is 1199.6.
 # When you upgrade eve.db + the clone together, update this list to an effect new in THAT version.
 _VERSION_SENTINELS = {"Effect13027": "v2.69 (Vengeance all-missile damage bonus, new in 24.01)",
-                      "Effect12963": "b79cd90 (Synchronizer set marker, new in 24.02)"}
+                      "Effect12963": "b79cd90 (Synchronizer set marker, new in 24.02)",
+                      "Effect13096": "v2.71 (Reactive Shield Hardener, new in 24.02 build 3798390)"}
 
 
 def _assert_clone_matches_db():

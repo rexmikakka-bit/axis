@@ -151,7 +151,7 @@ category filter excluded — fighter stats had been stale for months.
 
 The repo-root `eve.db` is a superseded leftover (client build **3383521**), as is the one inside the
 installed pyfa (**3424810**). The authoritative copy now lives beside the source clone at
-`Pyfa-master/app/eve.db` (**3687575**), so the engine code and the data it describes are upgraded by
+`Pyfa-master/app/eve.db` (**3798390**), so the engine code and the data it describes are upgraded by
 the same action. `find_db()` probed the repo-root copy **first**, and the only thing that had ever
 kept that from mattering was `Pyfa-master/` also existing. It carried no `eve.db` at the time, so a
 plain `python scripts/build-bundle.py` regenerated the entire bundle from the old client build —
@@ -159,7 +159,7 @@ reverting real attribute values (Aralez, Berserker SW-900, …) and invalidating
 baseline in one commit. The probe order is now clone-first, repo-root last.
 
 **Always check the first two lines the generator prints** — it echoes the db path and client build.
-If it does not say `3687575`, stop.
+If it does not say `3798390`, stop.
 
 ## Upgrading eve.db (a new EVE patch)
 
@@ -170,10 +170,15 @@ which one it came from in `src/data/bundle-version.json`, and the suite prints i
 data: EVE client build 3579973 (SDE 2026-10-06) — matches validated baselines
 ```
 
-We are currently on **pyfa master b79cd90 / client build 3687575** (Fractured Skies, 2026-11-11): the
-db was built from that commit, which is newer than the v2.70.0 release and carries eos's Synchronizer
-fixes (see "Ahead of a pyfa release"
-below). When you move to a newer `eve.db`, the suite detects the mismatch and prints a loud banner.
+We are currently on **pyfa v2.71.0 / client build 3798390** (24.02 point release, 2026-12-08: Cryonic
+and True Sansha modules, Wightstorm boosters), the release ZIP's own db. When you move to a newer
+`eve.db`, the suite detects the mismatch and prints a loud banner.
+
+That upgrade's lesson for the next one: **never find a data role by attribute NAME.** The Cryonic
+modules' Synchronizer marker is `cryostormSetModule`, where every Fractured Skies one had been
+`rigSet<Faction>Module`, and three places that matched the old pattern silently stopped seeing it.
+`SET_MARKERS` in `lib/synchronizer.js` now reads the marker from the effect that writes the rig's
+set count.
 
 ### Ahead of a pyfa release: building eve.db from pyfa master
 
