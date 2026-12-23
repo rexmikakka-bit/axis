@@ -34,6 +34,10 @@ const ALLOWED = [
   },
   { host: 'esi.evetech.net', why: 'ESI API. Online-only by nature.' },
   {
+    host: 'api.github.com',
+    why: 'The Android update notice (lib/update-check.js): the release list, at most once a day. Offline or any error, it says nothing.',
+  },
+  {
     host: 'market.fuzzwork.co.uk',
     why: 'Fuzzwork aggregates API for fit pricing. Online-only; prices degrade gracefully to "—" offline.',
   },
