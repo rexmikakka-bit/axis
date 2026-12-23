@@ -26,14 +26,14 @@ import { abyssalValue } from "../lib/abyssal-value.js";
 // the module picker, state changes, removing, copying, drag-reordering, undo — and hands this
 // component the rows plus the handlers, so the table edits a fit exactly the way the phone does.
 //
-// Columns: state · icon · module · charge | CPU | PG | Cap/s | Range | Info | ISK. The figure
+// Columns: state · icon · module · charge | PG | CPU | Cap/s | Range | Info | ISK. The figure
 // columns are resizable from their header's left edge (dragging left widens), widths persisted with
 // the layout. Per-module CPU/PG/cap come from the engine's fitted items, so they include every skill,
 // rig and bonus the fit's own totals do.
 
 export const FIT_COLS = [
-  { id: "cpu", label: "CPU", w: 40 },
   { id: "pg", label: "PG", w: 48 },
+  { id: "cpu", label: "CPU", w: 40 },
   { id: "cap", label: "Cap/s", w: 42 },
   { id: "range", label: "Range", w: 92 },
   { id: "info", label: "Info", w: 92 },
@@ -485,7 +485,7 @@ export function FitTable({ api }) {
                   </span>
                   {sec.key === "rigs"
                     ? <span style={{ ...cell, gridColumn: `${lead + 1} / ${lead + 3}`, color: C.textMid }}>{t("Cal")} {num(cs?.calUsed ?? 0, 0)} / {num(cs?.calTotal ?? 0, 0)}</span>
-                    : <><span style={{ ...cell, color: C.textMid }}>{num(cpuSum)}</span><span style={{ ...cell, color: C.textMid }}>{num(pgSum)}</span></>}
+                    : <><span style={{ ...cell, color: C.textMid }}>{num(pgSum)}</span><span style={{ ...cell, color: C.textMid }}>{num(cpuSum)}</span></>}
                   <span /><span /><span /><span /><span />
                 </div>
                 {rows.map((row, rowIdx) => {
@@ -563,8 +563,8 @@ export function FitTable({ api }) {
                           onClick={unload}
                           style={{ border: "none", background: "none", color: C.textMid, cursor: "pointer", padding: 0, fontSize: 12, flex: "none" }}>×</button>}
                       </span>
-                      <span style={{ ...cell, color: resourceColor("cpu") }}>{cpu ? num(cpu) : ""}</span>
                       <span style={{ ...cell, color: resourceColor("pg") }}>{pg ? num(pg) : ""}</span>
+                      <span style={{ ...cell, color: resourceColor("cpu") }}>{cpu ? num(cpu) : ""}</span>
                       <span style={{ ...cell, color: C.textMid }}>{capS != null ? num(capS, 2) : "—"}</span>
                       <span style={{ ...cell, color: C.rig }} title={rng?.heated ? `${t("OH")}: ${rng.heated} km` : undefined}>{typeof rng === "string" ? rng : rng?.text ?? ""}</span>
                       <span style={{ ...cell, color: info?.color ?? C.textMid, cursor: info?.toggle ? "pointer" : undefined }} title={info?.title ?? info?.text}
