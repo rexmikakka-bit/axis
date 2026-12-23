@@ -14,6 +14,7 @@ import { DronesScreen } from "./components/drones.jsx";
 import { ImplantsScreen } from "./components/implants.jsx";
 import { EffectsScreen } from "./components/effects.jsx";
 import { SettingsOverlay } from "./components/settings.jsx";
+import { UpdateNotice } from "./components/UpdateNotice.jsx";
 import { ExportFitModal, HamburgerMenu, ChooserSheet, AppHeader, BottomNav, PilotSheet } from "./components/layout.jsx";
 import { FeedbackModal } from "./components/feedback.jsx";
 import { EsiImportModal, EsiExportModal } from "./components/esi-ui.jsx";
@@ -313,6 +314,7 @@ export default function App(){
           screen on the one page (the ship library) that most wants the space. */}
       {!!activeFit?.ship&&<BottomNav active={bottomTab} onChange={setBottomTab} badges={navBadges}/>}
     </div>
+    <UpdateNotice/>
     {priceBanner&&<div style={{position:"fixed",top:"calc(12px + env(safe-area-inset-top, 0px))",left:"50%",transform:"translateX(-50%)",zIndex:300,background:priceBanner.kind==="success"?C.success:C.surfaceAlt,color:priceBanner.kind==="success"?"#0e0e10":C.textMid,border:priceBanner.kind==="success"?"none":`1px solid ${C.border}`,borderRadius:10,padding:"10px 16px",fontSize:13,fontWeight:700,boxShadow:"0 6px 20px rgba(0,0,0,.35)",maxWidth:"90%",textAlign:"center"}}>{priceBanner.kind==="success"?"✓ ":""}{priceBanner.msg}</div>}
     {showHamburger&&<HamburgerMenu onClose={()=>setShowHamburger(false)} onOpenSettings={()=>{setShowSettings(true);setShowHamburger(false);}} onImport={()=>setShowImportChooser(true)} onExport={()=>{setShowExportChooser(true);setShowHamburger(false);}} onSnapshot={()=>{setShowSnapshot(true);setShowHamburger(false);}} onFeedback={()=>{setShowFeedback(true);setShowHamburger(false);}} onOptimizePrice={()=>{optimizeFitPrice();setShowHamburger(false);}} onShoppingList={()=>{setShowShoppingList(true);setShowHamburger(false);}} onNewFit={()=>{setBottomTab("fittings");setFittingsView("browse");setNewFitIntent(true);}}/>}
     {/* "EFT" and "EVE" stay as they are — one is a file format's name, the other the game's. */}

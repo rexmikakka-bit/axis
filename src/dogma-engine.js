@@ -613,6 +613,15 @@ const IC_STACKED_SRC = new Set([
 // Effects that write a Synchronizer's set count (rigSet*Bonus); see Fit._applyRigSetMarkers. Built in initEngine().
 const RIG_SET_EFFECTS = new Set();
 
+// A missile's or bomb's owner-skill bonuses are rebuilt from base in calc.js, in the chain behind
+// `chargeStatsOut`, so handing them the same modifiers here would count each one twice (a bomb's
+// volley read 1.25x). Every other charge has no such chain and gets its bonuses from the engine:
+// scanner probes, and breacher pods, whose DoT skills are populated owner-skill modifiers on the
+// pod. Read from the charge's own damage attributes rather than a list of families, so a new
+// weapon charge is covered on regen.
+const CHARGE_DAMAGE_KEYS = ['emDamage', 'thermalDamage', 'kineticDamage', 'explosiveDamage'];
+const chargeChainInCalc = (ch) => CHARGE_DAMAGE_KEYS.some(k => (ch.getBase(k) ?? 0) > 0);
+
 // ─── Effect category → active state mapping ───────────────────────────────────
 // effectCategory: 0=passive, 1=activation(always?), 2=target, 4=online, 5=active, 6=overheat
 function effectActiveForState(effectCat, itemState) {
@@ -1064,10 +1073,15 @@ export class Fit {
     }
   }
 
+  //
+  // pyfa's filter is the implant GROUP, not set membership, and the set implant is in its own target
+  // list: one Virtue Alpha multiplies its own scanStrengthBonus, and a Virtue set amplifies a
+  // Prospector AR-810 beside it too. Both were missing until probe strength made them visible.
   _amplifyImplantSets() {
-    if (this._implants.length < 2) return;
+    if (!this._implants.length) return;
     // setAttr -> the bonus attributes that set amplifies. Effects route them to the ship; we don't.
     const SET_BONUS_ATTRS = {
+      implantSetSisters:    ['scanStrengthBonus'],
       implantSetSerpentis:  ['velocityBonus'],
       implantSetThukker:    ['agilityBonus'],
       implantSetBloodraider:['durationBonus'],
@@ -1083,10 +1097,12 @@ export class Fit {
       // default (1 for a multiplier), so a non-member would read back as a member with no effect on
       // the product but every effect on the amplified list.
       const members = this._implants.filter(i => setAttr in (i._td?.a ?? {}));
-      if (members.length < 2) continue;
+      if (!members.length) continue;
       const setProduct = members.reduce((p, i) => p * (i.getBase(setAttr) ?? 1), 1);
       if (setProduct === 1) continue;
-      for (const mi of members) {
+      // The Christmas set amplifies Special Edition Implants; every other set, Cyberimplants.
+      const group = setAttr === 'implantSetChristmas' ? 'Special Edition Implant' : 'Cyberimplant';
+      for (const mi of this._implants.filter(i => i._td?.gn === group)) {
         for (const bonusAttr of bonusAttrs) {
           if (!(bonusAttr in (mi._td?.a ?? {}))) continue;
           const aid = AID[bonusAttr];
@@ -1399,7 +1415,8 @@ export class Fit {
           const first = (it) => it.requiresSkill(name) && !earlier.some(s => it.requiresSkill(s));
           if (!dronesOnly) for (const m of this._modules) {
             if (first(m)) m.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
-            if (src === this._environment && m._charge && first(m._charge)) m._charge.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
+            if (m._charge && first(m._charge) && (src === this._environment || !chargeChainInCalc(m._charge)))
+              m._charge.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
           }
           for (const d of this._drones) if (first(d)) d.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
         });
@@ -1425,10 +1442,12 @@ export class Fit {
           const dronesOnly  = TYPES[skillTypeID]?.gn === 'Drones';
           if (!dronesOnly) for (const m of this._modules) {
             if (m.requiresSkill(skillName)) m.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
-            // An environment effect also reaches the loaded CHARGE, as an owner-skill modifier does in
-            // game (missile damage in a Wolf-Rayet, a bomb in a storm). Ordinary skill effects reach
-            // charges through calc.js's hand-applied missile bonuses instead, so this is the beacon's alone.
-            if (src === this._environment && m._charge?.requiresSkill(skillName)) m._charge.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
+            // The loaded CHARGE too, as an owner-skill modifier does in game: probe strength from
+            // Astrometrics, the launcher, the hull, rigs and implants. Missiles take their skill
+            // bonuses through calc.js instead (chargeChainInCalc) — except an environment effect's
+            // (missile damage in a Wolf-Rayet, a bomb in a storm), which only the engine applies.
+            if (m._charge?.requiresSkill(skillName) && (src === this._environment || !chargeChainInCalc(m._charge)))
+              m._charge.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);
           }
           for (const d of this._drones) {
             if (d.requiresSkill(skillName)) d.attrs.applyMod(dstAttr, op, rawVal, effectiveDirect, null, source);

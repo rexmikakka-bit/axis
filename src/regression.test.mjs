@@ -7021,6 +7021,20 @@ Nanofiber Internal Structure II
   const at = (r) => calcFitStats(breacher, bSlots, [], null, r ? { targetResists: r } : {});
   const raw = at(null);
   check('ceno', 'one Medium breacher pod is 750 DPS', raw.weaponDps.total, 750, 0.0001);
+  // The pod's skills are owner-skill modifiers on the CHARGE, applied at the pilot's real levels.
+  // calc.js used to multiply them in at V regardless, so this read 750 for every pilot. eos, all
+  // five breacher skills at III: 690 flat per tick, 0.69%, 52 s, 2,600 m/s.
+  {
+    const III = { breacherPodCloneEfficacity: 3, breacherPodCloneLongevity: 3, breacherPodLauncherOperation: 3,
+                  breacherPodProjection: 3, breacherPodRapidFiring: 3 };
+    // fittedItems is keyed by slot id, and M() builds slots without one.
+    const st3 = calcFitStats(breacher, { ...bSlots, high: [{ ...bSlots.high[0], id: 'h0' }] }, [], III);
+    const pod = st3.fittedItems.get('h0')?._charge;
+    check('ceno', 'breacher skills at III: 690 DPS', st3.weaponDps.total, 690, 0.0001);
+    check('ceno', 'and the pod reads 0.69% per tick', pod?.get('dotMaxHPPercentagePerTick'), 0.69, 1e-6);
+    check('ceno', 'for 52 s', pod?.get('dotDuration'), 52000, 1e-6);
+    check('ceno', 'at 2,600 m/s', pod?.get('maxVelocity'), 2600, 1e-6);
+  }
   check('ceno', 'it is all in the pure channel', raw.weaponDps.pure, raw.weaponDps.total, 0.0000001);
   check('ceno', 'and none of it in the elemental ones',
         raw.weaponDps.em + raw.weaponDps.th + raw.weaponDps.kin + raw.weaponDps.exp, 0, 0);
@@ -9871,6 +9885,56 @@ Nanofiber Internal Structure II
   check('boosterslot', 'EFT carries all three names', p.boosterNames?.length, 3, 0);
   check('boosterslot', 'an import keeps the first per slot, as pyfa does',
     names(buildFitEntry(p, { id: 1, buildBooster: n => bst(n, n) }).boosters), `${EX}|${DR}`);
+}
+
+// SCANNER PROBES — a loaded probe's strength, range and deviation, from owner-skill modifiers the
+//      engine used to hand only to modules (a probe read its bare 44 on a Buzzard), and the implant
+//      sets, which pyfa amplifies even for a single set implant and onto every Cyberimplant. All
+//      values from eos (pyfa master b79cd90), read with getModifiedChargeAttr.
+{
+  console.log('\nSCANNER PROBES');
+  const probe = (eft, implants = []) => {
+    const p = parseEFT(eft), ship = lookupShip(p.shipName);
+    const st = calcFitStats(ship, buildSlotsFromEFT(ship, p.mods, p.subsystems), [], SKILLS_ALL_V, { implants });
+    return [...st.fittedItems.values()].find(m => m._charge)?._charge;
+  };
+  const bz = probe('[Buzzard, p]\nSisters Expanded Probe Launcher, Sisters Core Scanner Probe');
+  check('probe', 'Buzzard Sisters core probe strength (skills, launcher, hull)', bz?.get('baseSensorStrength'), 113.4375, 1e-6);
+  check('probe', 'and its deviation', bz?.get('baseMaxScanDeviation'), 0.052734375, 1e-6);
+  const V = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Omega'].map(s => ({ name: `Mid-grade Virtue ${s}` }));
+  const AR = { name: "Poteque 'Prospector' Astrometric Rangefinding AR-810" };
+  const ANA = `[Anathema, p]\nExpanded Probe Launcher II, Sisters Combat Scanner Probe\n\nScan Rangefinding Array II\nScan Rangefinding Array II\nScan Pinpointing Array II\n\nSmall Gravity Capacitor Upgrade II\nSmall Gravity Capacitor Upgrade I`;
+  check('probe', 'Anathema: arrays penalised, rigs, Virtue set amplifying the AR-810', probe(ANA, [...V, AR])?.get('baseSensorStrength'), 103.67754924744145, 1e-6);
+  const ANA0 = '[Anathema, p]\nExpanded Probe Launcher II, Sisters Combat Scanner Probe';
+  check('probe', 'one Virtue Alpha amplifies itself', probe(ANA0, [V[0]])?.get('baseSensorStrength'), 54.7362, 1e-5);
+  check('probe', 'Metamorphosis role bonus reaches core probes (Science)', probe('[Metamorphosis, p]\nCore Probe Launcher I, Core Scanner Probe I')?.get('baseMaxScanDeviation'), 0.0439453125, 1e-6);
+  check('probe', 'Helios + Triplot array', probe('[Helios, p]\nTriplot Scan Acquisition Array\n\nExpanded Probe Launcher I, Combat Scanner Probe I')?.get('baseSensorStrength'), 49.21875, 1e-6);
+  // The same set rule, on a ship stat: one set implant, no partner.
+  const rifter = lookupShip('Rifter');
+  const lone = (name) => calcFitStats(rifter, generateEmptySlots(rifter), [], SKILLS_ALL_V, { implants: [{ name }] }).fittedShip;
+  check('probe', 'one High-grade Snake Alpha amplifies itself', lone('High-grade Snake Alpha')?.get('maxVelocity'), 458.8734, 1e-6);
+  check('probe', 'one High-grade Ascendancy Alpha amplifies itself', lone('High-grade Ascendancy Alpha')?.get('warpSpeedMultiplier'), 5.0575, 1e-6);
+  // Weapon rounds keep calc.js's chain alone (chargeChainInCalc) — pinned by the [twoskill] bomb
+  // volleys and the [ceno] breacher DPS, which read 1.25x when the engine also boosted them.
+}
+
+// UPDATE CHECK - the desktop card and the Android notice read the same GitHub release list, each
+//      for its own tag prefix. A desktop prerelease must never tell a phone it is out of date.
+{
+  console.log('\nUPDATE CHECK');
+  const UC = await import('./lib/update-check.js');
+  check('update', '1.28.13 is newer than 1.28.9 (numeric, not string)', UC.compareVersions('1.28.13', '1.28.9'), 1, 0);
+  check('update', 'an unreadable version never claims an update', UC.compareVersions('dev', '1.0.0'), 0, 0);
+  const rel = [
+    { tag_name: 'desktop-0.6.4', html_url: 'd' },
+    { tag_name: 'android-1.28.13', html_url: 'a13' },
+    { tag_name: 'android-1.28.9', html_url: 'a9' },
+    { tag_name: 'android-1.29.0', html_url: 'draft', draft: true },
+    { tag_name: 'android-1.28.14-rc', html_url: 'odd' },
+  ];
+  check('update', 'Android takes the newest android- tag', UC.newestRelease(rel, 'android-')?.url, 'a13');
+  check('update', 'desktop takes only desktop- tags', UC.newestRelease(rel, 'desktop-')?.version, '0.6.4');
+  check('update', 'no matching tag is no release', UC.newestRelease(rel, 'ios-') === null ? 1 : 0, 1, 0);
 }
 console.log('\n' + '─'.repeat(72));
 if (failures.length === 0) {

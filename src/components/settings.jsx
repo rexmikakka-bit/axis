@@ -14,7 +14,7 @@ const RELEASES_URL = "https://github.com/rexmikakka-bit/axis/releases/latest";
 const footBtn = () => ({background:"none",border:`1px solid ${C.border}`,borderRadius:7,padding:"6px 12px",color:C.accent,fontSize:11,fontWeight:600,cursor:"pointer"});
 
 // The in-app browser on a phone: a plain target=_blank does nothing useful inside the native webview.
-function openUrl(url){
+export function openUrl(url){
   if(window.Capacitor?.isNativePlatform?.())
     return import("@capacitor/browser").then(({Browser})=>Browser.open({url}));
   window.open(url,"_blank","noopener,noreferrer");
