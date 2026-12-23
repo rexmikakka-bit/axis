@@ -3863,12 +3863,12 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
       const ch = fitItem._charge;
       if (ch) {
         const TICK_S = 1; // breacher pods tick every second
-        const LVL = 5;    // tool assumes all skills trained to V
-        // Breacher skills at V: Clone Efficacity +5%/lvl flat damage, Launcher Operation +5%/lvl
-        // %-HP, Clone Longevity +10%/lvl duration (engine can't push owner-skill mods to charges).
-        const flat  = (ch.get('dotMaxDamagePerTick') ?? 0) * (1 + 0.05 * LVL);
-        const hpPct = (ch.get('dotMaxHPPercentagePerTick') ?? 0) * (1 + 0.05 * LVL);
-        const durS  = ((ch.get('dotDuration') ?? 0) / 1000) * (1 + 0.10 * LVL);
+        // The pod's skill bonuses (flat damage, %-HP, duration) are owner-skill modifiers the engine
+        // applies to the charge, at the pilot's real levels. This used to multiply them in by hand
+        // at level V whatever the pilot had trained.
+        const flat  = ch.get('dotMaxDamagePerTick') ?? 0;
+        const hpPct = ch.get('dotMaxHPPercentagePerTick') ?? 0;
+        const durS  = (ch.get('dotDuration') ?? 0) / 1000;
         const ticks = TICK_S > 0 ? durS / TICK_S : 0;
         const totalAbs  = flat * ticks;                          // total absolute over the DoT
         const totalPct  = hpPct * ticks;                         // total % of target HP over the DoT
