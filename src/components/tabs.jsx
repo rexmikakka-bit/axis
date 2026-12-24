@@ -3,13 +3,16 @@
 import { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
 import { C, onLight, glyphFilter } from "../theme.js";
 import { eveIcon } from "../lib/icons.js";
-import { TYPES, tidByName, calcFitStats, computeFitCostRatios, peakRegen, PEAK_REGEN_AT_PCT, isT3Cruiser, t3cSlotLayout, usesTurretHardpoint, usesLauncherHardpoint } from "../calc.js";
-import { DMG, DOUBLE_TAP_MS, STATE_COLORS, STATE_GLOW, STATE_LABELS, cargoVolume, computeDisplayRows, defaultChargeFor, isAssaultDamageControl, isMicroJumpDrive, fmtN, gestureTarget, haptic, moduleByName, moduleTakesCharges, shipTraits, slotIcons, validStatesFor, canLoadCharge, loadedChargeCount } from "../lib/core.js";
+import { TYPES, tidByName, calcFitStats, computeFitCostRatios, peakRegen, PEAK_REGEN_AT_PCT, isT3Cruiser, t3cSlotLayout } from "../calc.js";
+import { DMG, DOUBLE_TAP_MS, STATE_COLORS, STATE_GLOW, STATE_LABELS, cargoVolume, computeDisplayRows, fmtN, gestureTarget, haptic, slotIcons, validStatesFor, canLoadCharge, loadedChargeCount } from "../lib/core.js";
 import { metaOf, META_COLORS } from "../lib/meta.js";
 import { weaponRacks, rankAmmo } from "../lib/ammo-compare.js";
 import { moduleGestureHistory } from '../lib/module-gesture.js';
 import { fittedAbyssalIds } from '../lib/variation-items.js';
-import { enforceGroupLimit, groupFittedRoom, applyModUpdate, applyRemove, applyRowState, applySubsystemSwap } from '../lib/fit-ops.js';
+import { enforceGroupLimit, groupFittedRoom, applyModUpdate, applyRemove, applyRowState, applySubsystemSwap, checkFitRestriction, isTurretWeapon, isMissileLauncher, fitPlacementError, fittedModulePatch, applyMoveToCargo } from '../lib/fit-ops.js';
+// Moved to lib/fit-ops.js so the cargo screen can apply the same fitting rules; re-exported for the
+// desktop files that already import it from here.
+export { checkFitRestriction };
 import { fitStatsOptions } from '../lib/stats-opts.js';
 import { abyssalValue } from '../lib/abyssal-value.js';
 import { useAbyssalData } from '../lib/use-abyssal-data.js';
@@ -68,100 +71,11 @@ function strengthTip(e){
   return tip;
 }
 
-// Named attr keys for canFitShipGroup/canFitShipType (TYPES[].a uses names, not numeric IDs)
-const CAN_FIT_GROUP_KEYS = ['canFitShipGroup01','canFitShipGroup02','canFitShipGroup03','canFitShipGroup04','canFitShipGroup05','canFitShipGroup06','canFitShipGroup07','canFitShipGroup08','canFitShipGroup09','canFitShipGroup10','canFitShipGroup11','canFitShipGroup12','canFitShipGroup13','canFitShipGroup14','canFitShipGroup15','canFitShipGroup16','canFitShipGroup17','canFitShipGroup18','canFitShipGroup19','canFitShipGroup20'];
-const CAN_FIT_TYPE_KEYS  = ['canFitShipType1','canFitShipType2','canFitShipType3','canFitShipType4','canFitShipType5','canFitShipType6','canFitShipType7','canFitShipType8','canFitShipType9','canFitShipType10','canFitShipType11','canFitShipType12'];
-// Hardpoint consumption, off CCP's turretFitted/launcherFitted markers — same predicates the
-// resource strip's dots use, so the gate and the readout can't disagree.
-const isTurretWeapon    = tid => usesTurretHardpoint(TYPES[String(tid)]?.e);
-const isMissileLauncher = tid => usesLauncherHardpoint(TYPES[String(tid)]?.e);
-
-// Returns null if module can fit the ship, or an error string if not.
-// `subsystems` is the fit's current T3C subsystem array (sub0=Core, sub1=Defensive, sub2=Offensive,
-// sub3=Propulsion) — irrelevant for any other hull, so callers not dealing with T3Cs can omit it.
-export function checkFitRestriction(modTypeID, ship, subsystems) {
-  if (!ship?.typeID || !modTypeID) return null;
-  const attrs = TYPES[String(modTypeID)]?.a ?? {};
-
-  // Rig size check: rig's rigSize must match the ship's rigSize
-  const modRigSize = attrs.rigSize;
-  if (modRigSize != null) {
-    const shipRigSize = TYPES[String(ship.typeID)]?.a?.rigSize ?? null;
-    if (shipRigSize != null && modRigSize !== shipRigSize) {
-      // CCP rig sizes, so they stay English like every other game term. When either side is a size
-      // we have no name for, one generic sentence replaces the four fallback permutations — the old
-      // template produced "Wrong-size rig cannot be fit to a this ship".
-      const SIZE_NAME = {1:'Small',2:'Medium',3:'Large',4:'Capital'};
-      const modSize = SIZE_NAME[modRigSize], shipSize = SIZE_NAME[shipRigSize];
-      return modSize && shipSize
-        ? t('{size} rig cannot be fit to a {shipSize} ship', {size: modSize, shipSize})
-        : t('Wrong-size rig for this ship');
-    }
-  }
-
-  // Structure modules must go on structures and ship modules on ships. eos enforces this as a
-  // separate rule from canFitShipType (Fit.canFit: `isinstance(self.ship, Citadel) is not
-  // item.isStandup`), because the two catch different mistakes — this one catches a whole wrong
-  // class of module, which an EFT/ESI import can introduce even though the module browser can't.
-  const shipIsStructure = (TYPES[String(ship.typeID)]?.c ?? TYPES[String(ship.typeID)]?.category) === 65;
-  const modIsStandup    = (TYPES[String(modTypeID)]?.c ?? TYPES[String(modTypeID)]?.category) === 66;
-  if (shipIsStructure !== modIsStandup) {
-    return shipIsStructure
-      // "Standup" is CCP's own prefix on every structure module name, so it stays as it is.
-      ? t('Only Standup (structure) modules can be fit to a structure')
-      : t('Standup (structure) modules cannot be fit to a ship');
-  }
-
-  // canFitShipGroupN / canFitShipTypeN / fitsToShipType — an explicit CCP whitelist of hulls.
-  // This applies to structures exactly as it does to ships (eos runs the same check for both).
-  // Do NOT be tempted to skip it for structures because a list "looks incomplete": Standup Market
-  // Hub I legitimately omits Astrahus/Raitaru/Athanor because a market genuinely requires a
-  // medium-or-larger structure, and Standup Metenox Moon Drill lists exactly one hull (81826, the
-  // Metenox itself). Skipping the check let both fit anywhere.
-  const allowedGroups = CAN_FIT_GROUP_KEYS.map(k => attrs[k]).filter(v => v != null);
-  const allowedTypes  = CAN_FIT_TYPE_KEYS.map(k => attrs[k]).filter(v => v != null);
-  if (attrs.fitsToShipType != null) allowedTypes.push(attrs.fitsToShipType); // T3 subsystems
-
-  // T3 Strategic Cruisers only: a Covert Ops Cloaking Device or Covert Cynosural Field Generator
-  // additionally needs the ship's Defensive subsystem to be its "Covert Reconfiguration" variant.
-  // CCP's canFitShipGroup on these modules whitelists the whole Strategic Cruiser GROUP (963)
-  // unconditionally — any T3C passes the check below regardless of subsystem — but the real client
-  // gates it further, and there is no dogma attribute encoding that; the only place it shows up in
-  // CCP's data is the subsystem's own role-bonus text. Confirmed present on exactly the four
-  // "<Hull> Defensive - Covert Reconfiguration" subsystems (Legion/Tengu/Proteus/Loki) and no other
-  // Defensive variant, so matched by TEXT rather than a hand-listed subsystem table — a future T3C
-  // hull's Covert Reconfiguration subsystem is covered automatically.
-  if (isT3Cruiser(ship?.name) && allowedGroups.includes(963)) {
-    const modGN = TYPES[String(modTypeID)]?.gn ?? TYPES[String(modTypeID)]?.groupName;
-    if (modGN === 'Cloaking Device' || modGN === 'Cynosural Field Generator') {
-      const defSub = subsystems?.[1];
-      const grantsCovert = defSub?.typeID != null &&
-        (shipTraits[String(defSub.typeID)]?.role?.bonuses ?? []).some(b => /Covert Ops Cloaking Device/i.test(b.text ?? ''));
-      if (!grantsCovert) return t('Needs the Covert Reconfiguration Defensive subsystem');
-    }
-  }
-
-  if (!allowedGroups.length && !allowedTypes.length) return null;
-  const shipGroupID = TYPES[String(ship.typeID)]?.g ?? null;
-  if (allowedGroups.includes(shipGroupID) || allowedTypes.includes(ship.typeID)) return null;
-  // `hullClass` and `name` are CCP names and stay English; only the frame around them is translated.
-  return ship.hullClass || ship.name
-    ? t('Cannot be fit to {ship}', {ship: ship.hullClass || ship.name})
-    : t('Cannot be fit to this ship');
-}
 import { ModuleBrowserSheet, ModuleMenu, ResourceStrip, SubsystemPickerSheet, DamageProfileSheet, TargetProfileSheet, ItemDetailSheet, InfoButton, resourceColor } from "./ui.jsx";
 import { fetchPrices, priceAsOf, MARKET_HUBS } from "../prices.js";
 
 // The editing rules (group ceilings, orphan reabsorption, grouped-rack updates and removals) live in
 // lib/fit-ops.js, shared with the desktop's module windows — see the note at the top of that file.
-// `gn` is a CCP market group name and stays English. Its absence gets its own key pair rather than
-// substituting the word "module" into the group slot, which read as "one module module".
-const groupFittedError=typeID=>{
-  const gn=TYPES[typeID]?.gn, cap=TYPES[typeID]?.a?.maxGroupFitted||1;
-  return gn
-    ? t({one:"Only one {group} module can be fitted",other:"Only {n} {group} modules can be fitted"},{n:cap,group:gn})
-    : t({one:"Only one module of this group can be fitted",other:"Only {n} modules of this group can be fitted"},{n:cap});
-};
 // ── The state dot, as a control ──────────────────────────────────────────────────────────────────
 // Tap = run/stop, double-tap = overheat, hold = offline. Setting a module's state was a three-tap
 // trip through the module menu (open, State tab, pick, dismiss), which is a lot of ceremony for the
@@ -276,11 +190,13 @@ const histBtn=depth=>({display:"flex",alignItems:"center",gap:4,padding:"3px 10p
 // the logic, menus and sheets, so the desktop table edits a fit exactly as the phone does.
 // `onBrowseRack` (desktop only): (secKey, slotId) => void. An empty module slot asks for it instead of
 // opening the module picker sheet; the desktop answers with its Browser window, on that rack.
-function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,skills,implants,boosters,drones,factorInReload,externalBursts,projectedEffects,dmgProfile,autoFillHardpoints,closeBrowserOnAdd,adderRef,onBrowseRack=null,dense=false,TableView=null,MenuFrame=null,cs:csProp}){
+function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,setCargoItems,skills,implants,boosters,drones,factorInReload,externalBursts,projectedEffects,dmgProfile,autoFillHardpoints,closeBrowserOnAdd,adderRef,onBrowseRack=null,dense=false,TableView=null,MenuFrame=null,cs:csProp}){
   const gestureMemory=useRef(null);
   // The fit as addMod last left it (see addMod). Every render resets it to the real state.
   const slotsRef=useRef(slots);
   slotsRef.current=slots;
+  const cargoRef=useRef(cargoItems);
+  cargoRef.current=cargoItems??[];
   const _scroll=useScrollMemory("Fit");
   // Memoised on its inputs: this tab re-renders for menus, gestures and every unrelated session
   // update, and a full fit calculation on each of those was most of the lag adding a booster
@@ -459,6 +375,16 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,skills,implan
   const removeMod=(secKey,modId,groupIds)=>{
     setSlots(prev=>applyRemove(prev,secKey,modId,groupIds));
   };
+  // Remove, but the module (and its loaded charges) lands in the cargo hold. Off `slotsRef` and the
+  // cargo prop rather than two updaters: the two halves are one move and have to be computed together.
+  // Both refs move with the result, so the desktop's "move N selected" (one call per rack, in one
+  // event) builds each move on the last one instead of on this render's props.
+  const moveToCargo=setCargoItems?(secKey,modId,groupIds)=>{
+    const r=applyMoveToCargo(slotsRef.current,cargoRef.current,secKey,groupIds?.length>1?groupIds:[modId]);
+    if(!r)return;
+    slotsRef.current=r.slots;cargoRef.current=r.cargo;
+    setSlots(r.slots);setCargoItems(r.cargo);
+  }:null;
   // How many more of THIS module the hull can actually take: the smallest of its empty slots in that
   // section, its free hardpoints of the matching kind, and whatever its group still has room for. All
   // three are limits EVE itself enforces — an Apocalypse has 8 highs and 8 turret hardpoints, but a
@@ -556,40 +482,10 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,skills,implan
   // overwrote it: three clicks, one module. Each add now records its own result in the ref.
   const addMod=(secKey,id,modData)=>{
     const cur=slotsRef.current;
-    if(ship&&modData.typeID){
-      const fitErr=checkFitRestriction(modData.typeID,ship,cur.subsystems);
-      if(fitErr){showFitError(fitErr);return;}
-      if(groupFittedRoom(cur,_cs.groupLimits,modData.typeID,id)<1){showFitError(groupFittedError(modData.typeID));return;}
-      if(secKey==='high'&&isTurretWeapon(modData.typeID)){
-        const used=(cur.high??[]).filter(s=>s.typeID&&isTurretWeapon(s.typeID)).length;
-        if(used>=(ship.turrets??0)){showFitError(t('No turret hardpoints available'));return;}
-      }
-      if(secKey==='high'&&isMissileLauncher(modData.typeID)){
-        const used=(cur.high??[]).filter(s=>s.typeID&&isMissileLauncher(s.typeID)).length;
-        if(used>=(ship.launchers??0)){showFitError(t('No launcher hardpoints available'));return;}
-      }
-    }
-    const modInfo=moduleByName(modData.name);
-    const takesCharges=moduleTakesCharges(modData.typeID,modData.name);
-    const hasIntrinsicDmg=!!(modInfo?.emDmg||modInfo?.thDmg||modInfo?.kinDmg||modInfo?.expDmg);
-    const isWeaponMod=(modInfo?.dmgMult!=null&&modInfo?.rof!=null)||hasIntrinsicDmg||
-      (takesCharges&&/Launcher|Turret|Weapon/i.test(TYPES[modData.typeID]?.gn??TYPES[modData.typeID]?.groupName??''));
-    const hasCharges=takesCharges||!!(modInfo?.chargeGroups?.length);
-    const isCapBooster=modInfo?.groupName==="Capacitor Booster";
-    const isRigMod=secKey==="rigs";
-    const modType=isCapBooster?"capbooster":isWeaponMod?"weapon":isRigMod?"rig":"passive";
-    // Modules that cycle (weapons, active hardeners, repairers, prop mods, etc.) default to active
-    const hasCycle=!!(modInfo?.duration&&modInfo.duration>0)||(modInfo?.capUse!=null&&modInfo.capUse>0);
-    const defaultState=isRigMod?"online":(isMicroJumpDrive(modData.typeID)||isAssaultDamageControl(modData.typeID))?"online":(isWeaponMod||isCapBooster||hasCycle)?"active":"online";
-    // Ancillary boosters/repairers arrive pre-loaded — see defaultChargeFor. Anything else
-    // starts empty, as before. duplicateMod sets preserveCharge to carry the SOURCE module's own
-    // state/charge forward instead — matching Fill Hardpoints, which clones the slot wholesale — so
-    // a duplicated overheated, loaded cap booster arrives identical to the one it was copied from.
-    const preload=modData.preserveCharge?null:defaultChargeFor(modData.typeID);
-    const state=modData.preserveCharge?modData.state:defaultState;
-    const ammo=modData.preserveCharge?modData.ammo:preload?.name;
-    const charges=modData.preserveCharge?modData.charges:preload?.qty;
-    const maxCharges=modData.preserveCharge?modData.maxCharges:preload?.qty;
+    // The fitting rules (restrictions, group ceiling, hardpoints) and the slot a module becomes both
+    // live in lib/fit-ops.js, so fitting a module out of cargo obeys exactly the browser's rules.
+    const fitErr=fitPlacementError(cur,ship,_cs.groupLimits,secKey,modData.typeID,id);
+    if(fitErr){showFitError(fitErr);return;}
     // Auto-fill the rest of the rack: picking ONE turret/launcher from the browser is almost always
     // "I want these on every hardpoint", and the explicit Fill Hardpoints button already exists for
     // the case where it isn't (turn the setting off, or just remove the extras). Skipped for
@@ -613,7 +509,7 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,skills,implan
         groupFittedRoom(cur,_cs.groupLimits,modData.typeID)));
       fillIds=high.filter(s=>s.type==="empty"&&s.id!==id).slice(0,roomTotal-1).map(s=>s.id);
     }
-    const clone={name:modData.name,icon:null,typeID:modData.typeID,type:modType,state,ammo,charges,maxCharges,optimal:modInfo?.optimal??undefined,falloff:modInfo?.falloff??undefined,tracking:modInfo?.tracking??undefined,mutaplasmid:modData.mutaplasmid??undefined,mutations:modData.mutations??undefined,abyssalItemId:modData.abyssalItemId??undefined};
+    const clone=fittedModulePatch(modData,secKey);
     const place=prev=>{
       const targets=new Set([id,...fillIds]);
       const next={...prev,[secKey]:prev[secKey].map(m=>targets.has(m.id)?{...m,...clone}:m)};
@@ -761,7 +657,7 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,skills,implan
           // The desktop picks modules in its Browser window (onBrowseRack); subsystems, and the phone, keep the sheet.
           openEmpty:(secKey,id)=>onBrowseRack&&secKey!=="subsystems"?onBrowseRack(secKey,id):setEmptySlot({secKey,id}),hardpointRoom,fillHardpoints,
           openSubsystem:(row)=>setSubInfo({typeID:row.typeID,name:row.name,slotId:row.id}),
-          setRowState,removeMod,duplicateMod,duplicateRoom,updateMod,startRowDrag,moveRowDrag,endRowDrag,dragUI,rowRefs,
+          setRowState,removeMod,moveToCargo,duplicateMod,duplicateRoom,updateMod,startRowDrag,moveRowDrag,endRowDrag,dragUI,rowRefs,
           undo,redo,undoDepth,redoDepth,grouped,setGrouped}}/>:
       /* Dense sets a relative line height: the root's 145% is a fixed 26px by the time it gets here
           (see InlineFrame in ui.jsx), taller than a whole dense row. */
@@ -1029,7 +925,7 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,skills,implan
           </div>);
         })}
       </div>}
-      {menuMod&&<ModuleMenu key={`${moduleMenu.modId}:${moduleMenu.tab??""}`} {...(MenuFrame?{Frame:MenuFrame,initialTab:moduleMenu.tab??"state"}:{})} mod={menuMod} groupCount={menuRow?.count??1} onClose={()=>setModuleMenu(null)} onUpdateMod={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u)} onUpdateModLive={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u,true)} onReplaceMod={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u,false,true,menuRow?.groupIds)} onRemove={()=>removeMod(moduleMenu.secKey,moduleMenu.modId,menuRow?.groupIds)} onDuplicate={duplicateRoom(moduleMenu.secKey,menuMod)>0?n=>duplicateMod(moduleMenu.secKey,menuMod,n):null} fillCount={hardpointRoom(moduleMenu.secKey,menuMod)} onFillHardpoints={()=>fillHardpoints(moduleMenu.secKey,menuMod)} resourceHeadroom={resourceHeadroom} engineItem={_cs.fittedItems?.get(moduleMenu.modId)} chargeStats={_cs.fittedChargeStats?.get(moduleMenu.modId)} usedAbyssalIds={fittedAbyssalIds(slots,menuMod.id)}/>}
+      {menuMod&&<ModuleMenu key={`${moduleMenu.modId}:${moduleMenu.tab??""}`} {...(MenuFrame?{Frame:MenuFrame,initialTab:moduleMenu.tab??"state"}:{})} mod={menuMod} groupCount={menuRow?.count??1} onClose={()=>setModuleMenu(null)} onUpdateMod={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u)} onUpdateModLive={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u,true)} onReplaceMod={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u,false,true,menuRow?.groupIds)} onRemove={()=>removeMod(moduleMenu.secKey,moduleMenu.modId,menuRow?.groupIds)} onMoveToCargo={moveToCargo&&moduleMenu.secKey!=="subsystems"?()=>moveToCargo(moduleMenu.secKey,moduleMenu.modId,menuRow?.groupIds):null} onDuplicate={duplicateRoom(moduleMenu.secKey,menuMod)>0?n=>duplicateMod(moduleMenu.secKey,menuMod,n):null} fillCount={hardpointRoom(moduleMenu.secKey,menuMod)} onFillHardpoints={()=>fillHardpoints(moduleMenu.secKey,menuMod)} resourceHeadroom={resourceHeadroom} engineItem={_cs.fittedItems?.get(moduleMenu.modId)} chargeStats={_cs.fittedChargeStats?.get(moduleMenu.modId)} usedAbyssalIds={fittedAbyssalIds(slots,menuMod.id)}/>}
       {/* The single subsystem menu: description AND the rest of the family, with the Variations tab
           doing the swapping that used to need a separate picker. */}
       {subInfo&&<ItemDetailSheet typeID={subInfo.typeID} name={subInfo.name}

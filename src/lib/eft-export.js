@@ -126,7 +126,16 @@ export function fitToEFT(fit, opts = {}) {
   if (wantBoosters && boosters?.length) charSection.push(boosters.map((b) => b?.name ?? "").join("\n"));
   if (charSection.length) sections.push(charSection.join("\n\n"));
 
-  if (wantCargo && cargo?.length) sections.push(cargo.map((c) => `${c.name} x${c.qty ?? 1}`).join("\n"));
+  // An abyssal module moved into cargo keeps its roll, marked as a drone's is ("xN [n]"), so a pasted
+  // fit brings it back as the same item. pyfa reads the line as the base module.
+  if (wantCargo && cargo?.length) sections.push(cargo.map((c) => {
+    let marker = "";
+    if (mutations && c.mutaplasmid && c.mutations && Object.keys(c.mutations).length) {
+      mutants.push({ base: c.name, mutaID: c.mutaplasmid, mutations: c.mutations });
+      marker = ` [${mutants.length}]`;
+    }
+    return `${c.name} x${c.qty ?? 1}${marker}`;
+  }).join("\n"));
 
   // "[n] BaseItem" / two-space-indented mutaplasmid / two-space-indented "attr value, ..." with the
   // attributes sorted by name — exactly what pyfa's renderMutant() writes.

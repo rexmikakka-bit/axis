@@ -128,7 +128,9 @@ export function addBooster(s, name) { s.setBoosters(prev => withBooster(prev, bu
 export function addCargo(s, item, qty = 1) {
   s.setCargoItems(prev => {
     const list = prev ?? [];
-    if (list.some(e => e.name === item.name)) return list.map(e => e.name === item.name ? { ...e, qty: e.qty + qty } : e);
+    // Never onto an abyssal entry (one specific roll moved out of the fit), only a plain stack.
+    const same = (e) => e.name === item.name && e.mutaplasmid == null;
+    if (list.some(same)) return list.map(e => same(e) ? { ...e, qty: e.qty + qty } : e);
     return [...list, { id: freshId(list), name: item.name, qty, vol: item.vol ?? cargoUnitVolume(item), icon: item.icon, typeID: item.typeID }];
   });
 }

@@ -70,7 +70,9 @@ export function buildFitEntry(parsed, { id, modified = fitDateStamp(), buildBoos
     const tid = c.typeID ?? tidByName(c.name);
     return { id: now + i, name: c.name, qty: c.qty,
              vol: tid != null ? (TYPES[tid]?.attrs?.volume ?? TYPES[String(tid)]?.attrs?.volume ?? 1) : 1,
-             typeID: tid ?? undefined };
+             typeID: tid ?? undefined,
+             // An abyssal module in cargo (a "[n]"-marked cargo line) keeps its roll.
+             ...(c.mutaplasmid != null ? { mutaplasmid: c.mutaplasmid, mutations: c.mutations } : {}) };
   });
 
   const implants = emptyImplants();

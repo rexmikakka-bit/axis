@@ -9918,6 +9918,74 @@ Nanofiber Internal Structure II
   // volleys and the [ceno] breacher DPS, which read 1.25x when the engine also boosted them.
 }
 
+// CARGO MOVES — lib/fit-ops.js: a module out of the fit into the hold and back, for both apps.
+//      The module keeps its roll; its charges come with it; fitting it back obeys the module
+//      browser's rules (fitPlacementError) and refuses with "No available slots" when the rack is full.
+{
+  console.log('\nCARGO MOVES');
+  const FO = await import('./lib/fit-ops.js');
+  const { fitToEFT } = await import('./lib/eft-export.js');
+  const tidByName = typeIDByName;
+  const ship = lookupShip('Rupture');   // 5 high slots, 4 turret hardpoints
+  const p = parseEFT('[Rupture, cargo]\nGyrostabilizer II\n\nStasis Webifier II\n\n200mm AutoCannon II, Republic Fleet EMP S\n200mm AutoCannon II, Republic Fleet EMP S\n200mm AutoCannon II, Republic Fleet EMP S');
+  const slots0 = buildSlotsFromEFT(ship, p.mods, p.subsystems);
+  slots0.low[0] = { ...slots0.low[0], mutaplasmid: 49731, mutations: { damageMultiplier: 1.123, speedMultiplier: 0.9 }, abyssalItemId: 777 };
+  const limits = calcFitStats(ship, slots0).groupLimits;
+  const guns = slots0.high.filter(s => s.typeID).map(s => s.id);
+  const perGun = slots0.high[0].charges;
+
+  const m1 = FO.applyMoveToCargo(slots0, [], 'high', guns);
+  check('cmove', 'a grouped rack moves whole', m1.slots.high.filter(s => s.typeID).length, 0, 0);
+  check('cmove', 'as one stack of three', m1.cargo.find(e => /AutoCannon/.test(e.name))?.qty, 3, 0);
+  check('cmove', 'its loaded rounds come with it', m1.cargo.find(e => e.name === 'Republic Fleet EMP S')?.qty, 3 * perGun, 0);
+
+  // A plain Gyrostabilizer II already in the hold must not swallow the rolled one.
+  const plain = FO.addToCargo(m1.cargo, { name: 'Gyrostabilizer II', typeID: slots0.low[0].typeID, qty: 2 });
+  const m2 = FO.applyMoveToCargo(m1.slots, plain, 'low', [slots0.low[0].id]);
+  const gyros = m2.cargo.filter(e => e.name === 'Gyrostabilizer II');
+  check('cmove', 'the abyssal is its own stack beside a plain one', gyros.length, 2, 0);
+  const ab = gyros.find(e => e.mutaplasmid != null);
+  check('cmove', 'and keeps its roll', ab?.mutations?.damageMultiplier, 1.123, 0);
+  check('cmove', 'and its item id', ab?.abyssalItemId, 777, 0);
+  check('cmove', 'and is never merged into', FO.addToCargo(m2.cargo, { name: 'Gyrostabilizer II', typeID: ab.typeID, qty: 1 }).find(e => e.id === ab.id)?.qty, 1, 0);
+  check('cmove', 'cargo ids stay unique', new Set(m2.cargo.map(e => e.id)).size, m2.cargo.length, 0);
+
+  const back = FO.applyFitFromCargo(m2.slots, m2.cargo, ab.id, { ship, limits });
+  const fitted = back.slots.low.find(s => s.id === back.slotId);
+  check('cmove', 'fitting it back restores the roll', fitted?.mutations?.speedMultiplier, 0.9, 0);
+  check('cmove', 'and the item id', fitted?.abyssalItemId, 777, 0);
+  check('cmove', 'and takes it out of the hold', back.cargo.some(e => e.id === ab.id) ? 1 : 0, 0, 0);
+
+  // One per call, from the front of the stack, until the hardpoints run out — with a high slot still free.
+  let st = back, fittedGuns = 0, refusal = null;
+  const gunId = st.cargo.find(e => /AutoCannon/.test(e.name)).id;
+  st = { ...st, cargo: st.cargo.map(e => e.id === gunId ? { ...e, qty: 5 } : e) };
+  for (let i = 0; i < 5; i++) {
+    const r = FO.applyFitFromCargo(st.slots, st.cargo, gunId, { ship, limits });
+    if (r.error) { refusal = r.error; break; }
+    st = r; fittedGuns++;
+  }
+  check('cmove', 'four guns fit, one per move', fittedGuns, 4, 0);
+  check('cmove', 'with a high slot still free', st.slots.high.filter(s => s.type === 'empty').length, 1, 0);
+  check('cmove', 'the fourth is refused for hardpoints, not slots', refusal, 'No turret hardpoints available');
+  check('cmove', 'and stays in the hold', st.cargo.find(e => e.id === gunId)?.qty, 1, 0);
+  // A full rack refuses with the message Owen asked for.
+  const full = { ...st.slots, mid: st.slots.mid.map(m => m.type === 'empty' ? { ...m, ...FO.fittedModulePatch({ name: 'Stasis Webifier II', typeID: tidByName('Stasis Webifier II') }, 'mid'), type: 'passive' } : m) };
+  const web = FO.addToCargo([], { name: 'Stasis Webifier II', typeID: tidByName('Stasis Webifier II'), qty: 1 });
+  check('cmove', 'a full rack: "No available slots"', FO.applyFitFromCargo(full, web, web[0].id, { ship, limits }).error, 'No available slots');
+  check('cmove', 'a charge is not fittable', FO.rackForType(tidByName('Republic Fleet EMP S')) === null ? 1 : 0, 1, 0);
+  check('cmove', 'nor a subsystem', FO.rackForType(tidByName('Loki Core - Augmented Nuclear Reactor')) === null ? 1 : 0, 1, 0);
+  check('cmove', 'but a rig is, into the rigs', FO.rackForType(tidByName('Small Gravity Capacitor Upgrade I')), 'rigs');
+  check('cmove', 'a subsystem never moves', FO.applyMoveToCargo({ subsystems: [{ id: 'sub0', typeID: 1, name: 'x' }] }, [], 'subsystems', ['sub0']) === null ? 1 : 0, 1, 0);
+
+  // EFT: the rolled module in cargo comes back from a paste as the same item.
+  const eft = fitToEFT({ ship: 'Rupture', name: 'cargo', slots: m2.slots, cargo: m2.cargo });
+  const rp = parseEFT(eft);
+  const rAb = rp.cargo.find(e => e.mutaplasmid != null);
+  check('cmove', 'EFT round trip keeps the cargo roll', rAb?.mutations?.damageMultiplier, 1.123, 1e-9);
+  check('cmove', 'and leaves the plain stack plain', rp.cargo.find(e => e.name === 'Gyrostabilizer II' && e.mutaplasmid == null)?.qty, 2, 0);
+}
+
 // UPDATE CHECK - the desktop card and the Android notice read the same GitHub release list, each
 //      for its own tag prefix. A desktop prerelease must never tell a phone it is out of date.
 {

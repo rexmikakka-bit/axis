@@ -2249,7 +2249,9 @@ function ModuleVariationsTab({typeID, currentName, onSwap, readOnly, resourceHea
  * set" and "Change implant", so those are reachable from the same sheet that tells you what the
  * implant does, without this component needing to know what an implant is.
  */
-export function ItemDetailSheet({typeID, name, onClose, onSwap, actions, item, initialTab}) {
+// `mod` (optional): an unfitted module carrying an abyssal roll — a cargo stack of one — whose Info
+// tab reads the roll as the fitted module's does (ModuleInfoTab), rather than the base type.
+export function ItemDetailSheet({typeID, name, onClose, onSwap, actions, item, mod, initialTab}) {
   // Traits only appears for things CCP actually wrote trait text for — in this sheet that is the T3
   // subsystems. Showing an always-empty third tab on every drone and implant would cost more than it
   // gives, and the tab row is already tight on a phone.
@@ -2285,7 +2287,7 @@ export function ItemDetailSheet({typeID, name, onClose, onSwap, actions, item, i
         ))}
       </div>
       <div style={{padding:"4px 14px 16px"}}>
-        {tab==="info" && <ItemInfoPanel typeID={typeID} item={item} bleed={14}/>}
+        {tab==="info" && (mod?.mutaplasmid ? <ModuleInfoTab typeID={typeID} mod={mod} bleed={14}/> : <ItemInfoPanel typeID={typeID} item={item} bleed={14}/>)}
         {tab==="traits" && <div style={{paddingTop:12}}><TraitsPanel typeID={typeID}/></div>}
         {/* readOnly when the caller gave no handler, so the list stops advertising "tap to swap"
             on rows that cannot do anything — which is how this shipped for boosters. */}
@@ -2731,7 +2733,7 @@ function MutaplasmidEditor({mod,onUpdateMod}){
 // Desktop only: `tab` makes the tab CONTROLLED and `bare` drops the tab row and the 60vh scroll cap, so a
 // desktop window can host one tab of this menu under its own tab bar; `onShowInfo(typeID)` sends a
 // charge's info button to the caller instead of a sheet. The phone passes none of the three.
-function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onReplaceMod,onRemove,onDuplicate,onFillHardpoints,fillCount=0,resourceHeadroom,engineItem,chargeStats,usedAbyssalIds,Frame=BottomSheet,initialTab="state",tab:tabProp,bare=false,onShowInfo}){
+function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onReplaceMod,onRemove,onMoveToCargo,onDuplicate,onFillHardpoints,fillCount=0,resourceHeadroom,engineItem,chargeStats,usedAbyssalIds,Frame=BottomSheet,initialTab="state",tab:tabProp,bare=false,onShowInfo}){
   const _hasMuta=(MUTA_BY_TYPE[mod.typeID]??MUTA_BY_TYPE[String(mod.typeID)]??[]).length>0||mod.mutaplasmid;
   const[tabState,setTab]=useState(initialTab);
   const tab=tabProp??tabState;
@@ -2849,6 +2851,9 @@ function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onRepl
               members here — matching the state dot and unload-charge button on the same row, which
               already act on the whole group. The label says so, since a "Remove Module" that quietly
               took out the whole rack would read like a bug. */}
+          {/* Remove, keeping the module: it and its loaded charges go to the cargo hold, an abyssal
+              roll included, and the cargo screen fits it back. Same group rule as Remove. */}
+          {onMoveToCargo&&<button onClick={()=>{haptic("medium");onMoveToCargo();onClose();}} style={{width:"100%",marginBottom:10,padding:"11px 0",background:C.accentLight,border:`1px solid ${C.accentBorder}`,borderRadius:8,color:C.accent,fontSize:13,fontWeight:700,cursor:"pointer"}}>{groupCount>1?t("Move Group to Cargo ({n})",{n:groupCount}):t("Move to Cargo")}</button>}
           <button onClick={()=>{onRemove();onClose();}} style={{width:"100%",padding:"11px 0",background:"rgba(239,68,68,.1)",border:"1px solid rgba(239,68,68,.3)",borderRadius:8,color:C.danger,fontSize:13,fontWeight:700,cursor:"pointer"}}>{groupCount>1?t("Remove Module Group ({n})",{n:groupCount}):t("Remove Module")}</button>
           </>}
         </div>)}

@@ -68,7 +68,7 @@ export function FittingWindow({ s, ship, cs, adderRef, cols, setCols, onBrowseRa
   return (
     <FitTableConfig.Provider value={{ hub: s.priceHub, source: s.priceSource, cols, setCols }}>
     <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      <FitTab TableView={FitTable} MenuFrame={DialogFrame} adderRef={adderRef} onBrowseRack={onBrowseRack} undo={s.undo} undoDepth={s.undoDepth} redo={s.redo} redoDepth={s.redoDepth} ship={ship} slots={s.slots} setSlots={s.setSlots}
+      <FitTab TableView={FitTable} MenuFrame={DialogFrame} adderRef={adderRef} onBrowseRack={onBrowseRack} undo={s.undo} undoDepth={s.undoDepth} redo={s.redo} redoDepth={s.redoDepth} ship={ship} slots={s.slots} setSlots={s.setSlots} cargoItems={s.cargoItems} setCargoItems={s.setCargoItems}
         skills={s.fitSkills} implants={s.implants} boosters={s.boosters} drones={s.drones} factorInReload={s.factorInReload}
         externalBursts={s.externalBursts} projectedEffects={s.projectedEffects} dmgProfile={s.dmgProfile} tgtProfile={s.tgtProfile}
         autoFillHardpoints={s.autoFillHardpoints} closeBrowserOnAdd={s.closeBrowserOnAdd} cs={cs} />
