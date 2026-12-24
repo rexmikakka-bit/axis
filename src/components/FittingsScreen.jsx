@@ -21,6 +21,7 @@ import { useSwipeGesture } from "../lib/use-swipe-back.js";
 import { IconPencil, IconCopy, IconClose, IconTag } from "./glyphs.jsx";
 import { t } from "../lib/i18n.js";
 import { IS_WEB_BUILD, phoneAppUrl } from "../lib/web-build.js";
+import { makeFork, applyFork, familyOrder, parentOf } from "../lib/fit-lineage.js";
 
 // Module scope on purpose: FittingsScreen reads this inside a useState initializer, which runs
 // BEFORE a const declared later in the component body exists — the temporal dead zone would throw
@@ -214,14 +215,17 @@ function TagSheet({fit, tagColors, allNames, onToggle, onClose}) {
 //
 // `act` bundles the eight handlers rather than threading them through every call site — Recent Fits
 // is a separate component and would otherwise forward all of them by hand.
-function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen}){
+// `depth` (the hull's own list only): how many forks deep this fit is. The row steps in by a fixed
+// amount per level, capped so a long chain of forks still leaves the name room on a phone, and a
+// fork's name carries the ↳ that says which row above it came from.
+function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen, depth=0}){
   const editing=act.editingFitId===fit.id;
   const btn=(border,color,bg)=>({width:36,height:36,borderRadius:6,background:bg??C.surfaceAlt,border,color,
     cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",padding:0,flexShrink:0,lineHeight:1});
   // A tag's own list already says which tag you are in; repeating it on all 30 rows is noise.
   const tags=tagsOf(fit).filter(tag=>!hideTag||tagKey(tag)!==tagKey(hideTag));
   return(<div style={{display:"flex",alignItems:"center",gap:8,padding:"12px 14px",background:active?C.accentLight:C.surface,
-                      border:`1px solid ${active?C.accentBorder:C.border}`,borderRadius:10,marginBottom:8}}>
+                      border:`1px solid ${active?C.accentBorder:C.border}`,borderRadius:10,marginBottom:8,marginLeft:Math.min(depth,3)*16}}>
     {showShip&&<img src={eveIcon(Object.values(shipsByClass||{}).flat().find(s=>s.name===ship)?.typeID,64)}
       style={{width:32,height:32,borderRadius:4,objectFit:"contain",background:"#1a1a2e",flexShrink:0}}
       onError={e=>{e.target.style.display="none";}} alt=""/>}
@@ -232,7 +236,8 @@ function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen}){
            onBlur={()=>act.saveRename(ship,fit.id)} onClick={e=>e.stopPropagation()}
            style={{width:"100%",background:C.surfaceAlt,border:`1px solid ${C.accentBorder}`,borderRadius:6,
                    padding:"4px 8px",color:C.text,fontSize:13,fontWeight:600,boxSizing:"border-box"}}/>
-        :<div style={{fontSize:13,fontWeight:600,color:active?C.accent:C.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{fit.name}</div>
+        :<div style={{fontSize:13,fontWeight:600,color:active?C.accent:C.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+          {depth>0&&<span aria-hidden="true" style={{color:C.textMute,fontWeight:500,marginRight:5}}>↳</span>}{fit.name}</div>
       }
       {/* One subtitle line, not two: a cross-hull list needs to name the ship, but a fourth line on
           top of name/modified/tags turns an 18-result search into a scroll. */}
@@ -881,6 +886,12 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
     setTagEditing(false);
   };
 
+  // The open fit's parent, if it is a fork whose parent is still in the library.
+  const forkParent=(()=>{
+    const hull=activeFit?.ship?fitsDB[activeFit.ship]:null;
+    return hull?parentOf(hull,hull.find(f=>f.name===activeFit.fitName)):null;
+  })();
+
   // A T3 cruiser hull carries ZERO turret/launcher hardpoints of its own — they come entirely from
   // the fitted subsystems. Without this the hardpoint dots never render on a Legion, and addMod's
   // gate reads 0 and refuses every weapon.
@@ -924,10 +935,10 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
     let name=`${fitName} copy`, n=2;
     while(taken.has(name))name=`${fitName} copy ${n++}`;
     const now=new Date().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
-    // Deep-cloned: a shallow copy would share slot arrays with the original, so editing the copy
-    // would silently edit the fit it came from.
-    const copy={...structuredClone(src),id:nextId,name,modified:now};
-    setFitsDB(prev=>({...prev,[ship]:[...(prev[ship]||[]),copy]}));
+    // A FORK (lib/fit-lineage.js): a deep copy that remembers the fit it came from, so the hull's list
+    // nests it under its parent and the open fit can say "Fork of …".
+    const copy=makeFork(src,{id:nextId,name,modified:now});
+    setFitsDB(prev=>applyFork(prev,ship,src,copy));
     setNextId(n2=>n2+1);
     haptic();
     // Handed straight to loadFit, so the pending setFitsDB does not matter.
@@ -1262,8 +1273,9 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
         {/* The button's own label is substituted by t() itself, so the instruction cannot come to
             name a button that says something else. */}
         {fits.length===0&&<div style={{textAlign:"center",color:C.textMute,marginTop:40,fontSize:13}}>{t("No saved fits — tap + {action} to start",{action:t("New Fit")})}</div>}
-        {fits.map(fit=>(
-          <FitRow key={fit.id} ship={selectedShip} fit={fit} act={fitRowAct} tagColors={tagColors}
+        {/* As families (lib/fit-lineage.js): each fork right under the fit it was forked from. */}
+        {familyOrder(fits).map(({fit,depth})=>(
+          <FitRow key={fit.id} ship={selectedShip} fit={fit} depth={depth} act={fitRowAct} tagColors={tagColors}
             active={activeFit?.fitName===fit.name&&activeFit?.ship===selectedShip}
             onOpen={()=>{loadFit(selectedShip,fit.name);setView("active");}}/>
         ))}
@@ -1297,6 +1309,13 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
               <span style={{display:"flex",color:C.textMid,flexShrink:0}}><IconPencil size={14}/></span>
             </button>
           }
+          {/* A fork names the fit it came from, and a tap opens it: the way back up the family the
+              hull's list shows (lib/fit-lineage.js). Only on a fork, so other fits keep the header as it was. */}
+          {!renamingFit&&forkParent&&<button onClick={()=>{haptic();loadFit(activeFit.ship,forkParent.name);}} className="press"
+            title={t("Open the fit this was forked from")}
+            style={{display:"block",width:"100%",background:"none",border:"none",padding:"2px 0 0",cursor:"pointer",textAlign:"center",
+                    fontSize:10,color:C.textMute,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+            {t("Fork of {name}",{name:forkParent.name})} <span style={{color:C.accent}}>›</span></button>}
         </div>
         {/* This 70px was a bare spacer balancing the "‹ Fits" button so the name sits centred. It
             keeps that width — the name must not shift depending on whether a fit is tagged — but the

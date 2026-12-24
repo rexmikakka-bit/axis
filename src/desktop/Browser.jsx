@@ -28,6 +28,7 @@ import { itemKind, defaultAction, dragProps, fitDragProps } from "./items.js";
 import AbyssalPane from "./AbyssalPane.jsx";
 import { IS_WEB } from "./os-window.js";
 import { DesktopAppNote } from "./update-check.jsx";
+import { makeFork, applyFork, familyOrder, parentOf } from "../lib/fit-lineage.js";
 
 // The desktop Browser (docs/desktop-handoff.md, "Browser"): one window, Market and Ships, as in
 // pyfa. Both are trees that EXPAND IN PLACE — a caret per category, children indented beneath it —
@@ -489,8 +490,9 @@ function ShipsPane({ s }) {
     const taken = new Set((fitsDB[ship] || []).map(f => f.name));
     const base = `${fit.name} ${t("copy")}`; let name = base, n = 2;
     while (taken.has(name)) name = `${base} ${n++}`;
-    const copy = { ...structuredClone(fit), id: nextFitId(fitsDB), name, modified: today() };
-    s.setFitsDB(prev => ({ ...prev, [ship]: [...(prev[ship] || []), copy] }));
+    // A fork (lib/fit-lineage.js), as the phone's copy is: it nests under its parent in the tree.
+    const copy = makeFork(fit, { id: nextFitId(fitsDB), name, modified: today() });
+    s.setFitsDB(prev => applyFork(prev, ship, fit, copy));
     // Opened straight away, in a new tab, so the copy is what you edit next. Handed over whole: the
     // library has not taken the copy yet, and looking it up there would open an empty fit.
     s.openFitInNewTab(ship, name, copy);
@@ -582,6 +584,8 @@ function ShipsPane({ s }) {
       { label: t("Open in New Tab"), onSelect: () => s.openFitInNewTab(ship, fit.name) },
       { label: t("Rename"), onSelect: () => setRenaming({ ship, id: fit.id, at }) },
       { label: t("Duplicate"), onSelect: () => duplicate(ship, fit) },
+      // The phone's "Fork of …" link under the fit name: the way back up a family.
+      parentOf(fitsDB[ship], fit) && { label: t("Open the fit this was forked from"), onSelect: () => s.loadFit(ship, parentOf(fitsDB[ship], fit).name) },
       { label: `${t("Tags")}…`, onSelect: () => setTagFit({ ship, id: fit.id }) },
       { label: t("Ship info"), icon: eveIcon(tidByName(ship), 32), onSelect: () => insp.inspect(typeTarget(tidByName(ship)), "info") },
       { divider: true },
@@ -628,7 +632,8 @@ function ShipsPane({ s }) {
         <TreeRow depth={depth} open={isOpen} label={sh.name} icon={eveIcon(sh.typeID, 32)} iconSize={24} sub={fits.length ? String(fits.length) : null} onClick={() => toggle(key)}
           onContextMenu={e => openCtx(e, hullMenu(sh, isOpen ? { label: t("Collapse"), onSelect: () => toggle(key) } : { label: t("Expand"), onSelect: () => toggle(key) }))} />
         {isOpen && <>
-          {fits.map(f => fitRow(sh.name, f, depth + 1))}
+          {/* As families (lib/fit-lineage.js): each fork one level in, under the fit it came from. */}
+          {familyOrder(fits).map(({ fit: f, depth: fd }) => fitRow(sh.name, f, depth + 1 + fd))}
           <TreeRow depth={depth + 1} leaf label={<span style={{ color: C.accent }}>+ {t("New Fit")}</span>} onClick={() => createFit(sh.name)}
             onContextMenu={e => openCtx(e, hullMenu(sh))} />
         </>}

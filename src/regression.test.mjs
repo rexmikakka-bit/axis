@@ -9986,6 +9986,55 @@ Nanofiber Internal Structure II
   check('cmove', 'and leaves the plain stack plain', rp.cargo.find(e => e.name === 'Gyrostabilizer II' && e.mutaplasmid == null)?.qty, 2, 0);
 }
 
+// FIT LINEAGE — lib/fit-lineage.js: a fork remembers its parent by uid, so the hull's list can nest
+//      families and the open fit can name where it came from. The link has to survive renames,
+//      backup merges (which reallocate every id and suffix clashing names) and deletes mid-family.
+{
+  console.log('\nFIT LINEAGE');
+  const L = await import('./lib/fit-lineage.js');
+  const { mergeFitsDB } = await import('./lib/backup-io.js');
+  const base = { id: 1, name: 'PvP', slots: { high: [{ id: 'h0', name: 'Gun' }] } };   // saved before lineage: no uid
+  let db = { Rupture: [base, { id: 2, name: 'Other' }] };
+  const a = L.makeFork(base, { id: 3, name: 'PvP copy' });
+  db = L.applyFork(db, 'Rupture', base, a);
+  const parent = db.Rupture.find(f => f.id === 1);
+  check('lineage', 'a fork names its parent', a.forkOf === parent.uid && !!parent.uid ? 1 : 0, 1, 0);
+  check('lineage', 'and has a uid of its own', a.uid && a.uid !== parent.uid ? 1 : 0, 1, 0);
+  a.slots.high[0].name = 'Changed';
+  check('lineage', 'and is a deep copy', parent.slots.high[0].name, 'Gun');
+  check('lineage', 'applyFork is deterministic (safe in a StrictMode updater)',
+    JSON.stringify(L.applyFork({ Rupture: [base] }, 'Rupture', base, a)) === JSON.stringify(L.applyFork({ Rupture: [base] }, 'Rupture', base, a)) ? 1 : 0, 1, 0);
+  check('lineage', 'the parent\'s hull array is replaced, so the library writes it', db.Rupture !== [base] && parent !== base ? 1 : 0, 1, 0);
+  // A second fork, and a fork of the fork.
+  const b = L.makeFork(parent, { id: 4, name: 'PvP cheap' });
+  db = L.applyFork(db, 'Rupture', parent, b);
+  const c = L.makeFork(a, { id: 5, name: 'PvP copy armor' });
+  db = L.applyFork(db, 'Rupture', db.Rupture.find(f => f.id === 3), c);
+  const order = (list) => L.familyOrder(list).map(({ fit, depth }) => `${fit.id}@${depth}`).join(' ');
+  check('lineage', 'families nest, siblings in list order', order(db.Rupture), '1@0 3@1 5@2 4@1 2@0');
+  check('lineage', 'parentOf finds the parent', L.parentOf(db.Rupture, c)?.id, 3, 0);
+  check('lineage', 'a root has none', L.parentOf(db.Rupture, parent) === null ? 1 : 0, 1, 0);
+
+  // Renamed and merged through a backup: ids and names change, the family does not.
+  const merged = JSON.parse(mergeFitsDB(JSON.stringify({ Rupture: [{ id: 1, name: 'PvP' }] }), JSON.stringify(db))).Rupture;
+  check('lineage', 'a backup merge reallocates ids and suffixes the clash', merged.find(f => f.uid === parent.uid)?.name, 'PvP (2)');
+  check('lineage', 'and the family survives it', L.familyOrder(merged).map(({ fit, depth }) => `${fit.name}@${depth}`).join(' | '),
+    'PvP@0 | PvP (2)@0 | PvP copy@1 | PvP copy armor@2 | PvP cheap@1 | Other@0');
+
+  // Deleting the middle of a family moves its forks up; deleting a root makes them roots.
+  const noMid = L.withoutFit(db.Rupture, { id: 3 });
+  // (Siblings and roots keep list order, so the moved-up fork sorts after the sibling saved before it.)
+  check('lineage', 'delete mid-family: its fork moves up to its parent', order(noMid), '1@0 4@1 5@1 2@0');
+  const noRoot = L.withoutFit(db.Rupture, { id: 1 });
+  check('lineage', 'delete a root: its forks become roots', order(noRoot), '2@0 3@0 5@1 4@0');
+  check('lineage', 'and carry no dangling link', noRoot.find(f => f.id === 3).forkOf === undefined ? 1 : 0, 1, 0);
+
+  // Total over bad data: a missing parent is a root, a cycle neither hides nor repeats a fit.
+  check('lineage', 'a missing parent is a root', order([{ id: 9, uid: 'x', forkOf: 'gone' }]), '9@0');
+  const cyc = [{ id: 1, uid: 'p', forkOf: 'q' }, { id: 2, uid: 'q', forkOf: 'p' }, { id: 3, uid: 'r' }];
+  check('lineage', 'a cycle shows every fit exactly once', L.familyOrder(cyc).map(e => e.fit.id).sort().join(','), '1,2,3');
+}
+
 // UPDATE CHECK - the desktop card and the Android notice read the same GitHub release list, each
 //      for its own tag prefix. A desktop prerelease must never tell a phone it is out of date.
 {
