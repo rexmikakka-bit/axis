@@ -18,10 +18,10 @@ import { useSheetDrag, sheetTransform, SheetGrabber, SHEET_EXIT_MS, dismissKeybo
 import { BACK_SCREEN } from "../lib/back-button.js";
 import { useBackHandler } from "../lib/use-back-handler.js";
 import { useSwipeGesture } from "../lib/use-swipe-back.js";
-import { IconPencil, IconCopy, IconClose, IconTag } from "./glyphs.jsx";
+import { IconPencil, IconCopy, IconFork, IconClose, IconTag } from "./glyphs.jsx";
 import { t } from "../lib/i18n.js";
 import { IS_WEB_BUILD, phoneAppUrl } from "../lib/web-build.js";
-import { makeFork, applyFork, familyOrder, parentOf } from "../lib/fit-lineage.js";
+import { makeFork, makeCopy, applyFork, familyOrder, parentOf } from "../lib/fit-lineage.js";
 
 // Module scope on purpose: FittingsScreen reads this inside a useState initializer, which runs
 // BEFORE a const declared later in the component body exists — the temporal dead zone would throw
@@ -263,6 +263,10 @@ function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen, d
       title={t("Open a copy")} aria-label={t("Open a copy of {name}",{name:fit.name})}
       style={btn(`1px solid ${C.border}`,C.textMid)}>
       <IconCopy size={17}/></button>
+    <button onClick={e=>{e.stopPropagation();act.openCopyOfFit(ship,fit.name,true);}}
+      title={t("Fork")} aria-label={t("Fork {name}",{name:fit.name})}
+      style={btn(`1px solid ${C.border}`,C.textMid)}>
+      <IconFork size={17}/></button>
     {/* Deleting a fit is NOT undoable — the undo stack holds a fit's CONTENTS and is dropped the
         moment the active fit changes — so the confirm is the safety, and it stays even though the
         row now sits in lists you scroll past rather than navigate to deliberately. */}
@@ -926,19 +930,21 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
     setRenamingFit(false);
   };
 
-  // Open a COPY: branch a fit without touching the original. Names are the app's identity for a
-  // fit (activeFit is {ship,fitName}), so the copy has to get a name nothing else is using.
-  const openCopyOfFit=(ship,fitName)=>{
+  // Open a COPY or a FORK: branch a fit without touching the original. Names are the app's identity
+  // for a fit (activeFit is {ship,fitName}), so the new one has to get a name nothing else is using.
+  // A copy is a stranger to its source; a fork (lib/fit-lineage.js) remembers it, so the hull's list
+  // nests it under its parent and the open fit can say "Fork of …".
+  const openCopyOfFit=(ship,fitName,fork=false)=>{
     const src=(fitsDB[ship]||[]).find(f=>f.name===fitName);
     if(!src)return;
     const taken=new Set((fitsDB[ship]||[]).map(f=>f.name));
-    let name=`${fitName} copy`, n=2;
-    while(taken.has(name))name=`${fitName} copy ${n++}`;
+    const suffix=fork?"fork":"copy";
+    let name=`${fitName} ${suffix}`, n=2;
+    while(taken.has(name))name=`${fitName} ${suffix} ${n++}`;
     const now=new Date().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
-    // A FORK (lib/fit-lineage.js): a deep copy that remembers the fit it came from, so the hull's list
-    // nests it under its parent and the open fit can say "Fork of …".
-    const copy=makeFork(src,{id:nextId,name,modified:now});
-    setFitsDB(prev=>applyFork(prev,ship,src,copy));
+    const fields={id:nextId,name,modified:now};
+    const copy=fork?makeFork(src,fields):makeCopy(src,fields);
+    setFitsDB(prev=>fork?applyFork(prev,ship,src,copy):{...prev,[ship]:[...(prev[ship]||[]),copy]});
     setNextId(n2=>n2+1);
     haptic();
     // Handed straight to loadFit, so the pending setFitsDB does not matter.

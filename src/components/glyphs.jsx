@@ -80,6 +80,15 @@ export const IconCopy = (p) => (
   </Glyph>
 );
 
+// A branch: the trunk runs on, and the fork leaves it toward a node of its own. Same shape as the
+// usual version-control glyph, which is exactly what a fork is.
+export const IconFork = (p) => (
+  <Glyph {...p}>
+    <circle cx="7" cy="5.5" r="2"/><circle cx="7" cy="18.5" r="2"/><circle cx="17" cy="7.5" r="2"/>
+    <path d="M7 7.5v9"/><path d="M17 9.5v1a3 3 0 0 1-3 3h-4a3 3 0 0 0-3 3"/>
+  </Glyph>
+);
+
 export const IconPencil = (p) => (
   <Glyph {...p}>
     <path d="M4 20l.9-3.6a1 1 0 0 1 .27-.48L16.1 4.9a1.5 1.5 0 0 1 2.12 0l1.88 1.88a1.5 1.5 0 0 1 0 2.12L9.08 19.83a1 1 0 0 1-.48.27z"/>

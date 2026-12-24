@@ -28,7 +28,7 @@ import { itemKind, defaultAction, dragProps, fitDragProps } from "./items.js";
 import AbyssalPane from "./AbyssalPane.jsx";
 import { IS_WEB } from "./os-window.js";
 import { DesktopAppNote } from "./update-check.jsx";
-import { makeFork, applyFork, familyOrder, parentOf } from "../lib/fit-lineage.js";
+import { makeFork, makeCopy, applyFork, familyOrder, parentOf } from "../lib/fit-lineage.js";
 
 // The desktop Browser (docs/desktop-handoff.md, "Browser"): one window, Market and Ships, as in
 // pyfa. Both are trees that EXPAND IN PLACE — a caret per category, children indented beneath it —
@@ -486,13 +486,15 @@ function ShipsPane({ s }) {
     s.setFitsDB(prev => ({ ...prev, [ship]: [...(prev[ship] || []), nf] }));
     s.loadFit(ship, name, nf);
   };
-  const duplicate = (ship, fit) => {
+  // Duplicate is a plain copy; Fork (lib/fit-lineage.js) remembers its parent and nests under it in
+  // the tree, as the phone's two buttons do.
+  const duplicate = (ship, fit, fork = false) => {
     const taken = new Set((fitsDB[ship] || []).map(f => f.name));
-    const base = `${fit.name} ${t("copy")}`; let name = base, n = 2;
+    const base = `${fit.name} ${fork ? t("fork") : t("copy")}`; let name = base, n = 2;
     while (taken.has(name)) name = `${base} ${n++}`;
-    // A fork (lib/fit-lineage.js), as the phone's copy is: it nests under its parent in the tree.
-    const copy = makeFork(fit, { id: nextFitId(fitsDB), name, modified: today() });
-    s.setFitsDB(prev => applyFork(prev, ship, fit, copy));
+    const fields = { id: nextFitId(fitsDB), name, modified: today() };
+    const copy = fork ? makeFork(fit, fields) : makeCopy(fit, fields);
+    s.setFitsDB(prev => fork ? applyFork(prev, ship, fit, copy) : { ...prev, [ship]: [...(prev[ship] || []), copy] });
     // Opened straight away, in a new tab, so the copy is what you edit next. Handed over whole: the
     // library has not taken the copy yet, and looking it up there would open an empty fit.
     s.openFitInNewTab(ship, name, copy);
@@ -584,6 +586,7 @@ function ShipsPane({ s }) {
       { label: t("Open in New Tab"), onSelect: () => s.openFitInNewTab(ship, fit.name) },
       { label: t("Rename"), onSelect: () => setRenaming({ ship, id: fit.id, at }) },
       { label: t("Duplicate"), onSelect: () => duplicate(ship, fit) },
+      { label: t("Fork"), onSelect: () => duplicate(ship, fit, true) },
       // The phone's "Fork of …" link under the fit name: the way back up a family.
       parentOf(fitsDB[ship], fit) && { label: t("Open the fit this was forked from"), onSelect: () => s.loadFit(ship, parentOf(fitsDB[ship], fit).name) },
       { label: `${t("Tags")}…`, onSelect: () => setTagFit({ ship, id: fit.id }) },

@@ -34,6 +34,16 @@ export function makeFork(src, fields) {
 }
 
 /**
+ * A plain copy of `src` with `fields` over it: a deep copy with no lineage, so it is a root of its
+ * own and never nests under (or claims the identity of) the fit it was copied from. Fork is the
+ * separate action that records the parent.
+ */
+export function makeCopy(src, fields) {
+  const { uid: _uid, forkOf: _forkOf, ...rest } = structuredClone(src);
+  return { ...rest, ...fields };
+}
+
+/**
  * The fit library with `fork` (from makeFork) added after `src` on `ship`, and `src` given the uid
  * the fork names if it had none. Deterministic, so it is safe inside a state updater. The hull array
  * is replaced rather than edited, which is what the library's change detection keys on.

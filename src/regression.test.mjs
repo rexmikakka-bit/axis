@@ -10012,6 +10012,11 @@ Nanofiber Internal Structure II
   db = L.applyFork(db, 'Rupture', db.Rupture.find(f => f.id === 3), c);
   const order = (list) => L.familyOrder(list).map(({ fit, depth }) => `${fit.id}@${depth}`).join(' ');
   check('lineage', 'families nest, siblings in list order', order(db.Rupture), '1@0 3@1 5@2 4@1 2@0');
+  // A plain COPY (the separate button) carries no lineage: copying a fork must not clone its uid
+  // (two fits answering to one uid) or its forkOf (the copy would nest as a sibling).
+  const plain = L.makeCopy(db.Rupture.find(f => f.id === 3), { id: 9, name: 'PvP copy 2' });
+  check('lineage', 'a plain copy of a fork is a root with no uid', !plain.uid && !plain.forkOf && plain.slots.high[0].name === 'Changed' ? 1 : 0, 1, 0);
+  check('lineage', 'and sits flat in the family order', order([...db.Rupture, plain]), '1@0 3@1 5@2 4@1 2@0 9@0');
   check('lineage', 'parentOf finds the parent', L.parentOf(db.Rupture, c)?.id, 3, 0);
   check('lineage', 'a root has none', L.parentOf(db.Rupture, parent) === null ? 1 : 0, 1, 0);
 
