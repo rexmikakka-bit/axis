@@ -9334,6 +9334,19 @@ Nanofiber Internal Structure II
   check('sync', 'Xyston AR-1020: armor rig drawback -20%', (() => {
     const f = new Fit(tid('Omen')); const r = f.addModule(tid('Medium Trimark Armor Pump I'), 'online'); f.addImplant(tid(AR)); f.calculate(); return r.get('drawback') / A('Medium Trimark Armor Pump I', 'drawback'); })(), 0.8, 1e-9);
 
+  // Every other rig's Info page says what it does in words (lib/rig-bonuses.js), read from its effects.
+  const { rigBonuses, rigLine } = await import('./lib/rig-bonuses.js');
+  const rigText = (n) => { const r = rigBonuses(tid(n)); const s = (rows) => rows.map(x => `${rigLine(x, A(n, x.attr))} ${x.label}`).join(', ');
+    return `${s(r.bonuses)} / ${s(r.drawbacks)}`; };
+  check('rigtext', 'Locus Coordinator: range bonus, powergrid drawback, both scoped', rigText('Medium Hybrid Locus Coordinator II'), '+20% Optimal range (hybrid turrets) / +10% Powergrid need (hybrid turrets)');
+  check('rigtext', 'resistance rig: the one resonance it carries, as a resistance gained', rigText('Medium Thermal Armor Reinforcer II'), '+35% Armor thermal resistance / +10% Inertia modifier');
+  check('rigtext', 'a drawback can be a negative number', rigText('Small Polycarbon Engine Housing I'), '−9.1% Inertia modifier, +5.5% Velocity / −10% Armor HP');
+  check('rigtext', 'no named drawback: the harmful change is the drawback', rigText('Medium Processor Overclocking Unit I'), '+7.1% CPU output / +5% Shield recharge time');
+  check('rigtext', 'a named drawback wins over direction (longer propmod cycle is the bonus)', rigText('Large Engine Thermal Shielding I'), '+20% Cycle time (Propulsion Module) / −10% Armor HP');
+  check('rigtext', 'an add prints an amount, metres as km', rigText('Medium Drone Control Range Augmentor I'), '+15 km Drone control range / −10% CPU output');
+  check('rigtext', 'Higgs Anchor: the assignment is left out', rigText('Small Higgs Anchor I'), '−75% Velocity, −55% Inertia modifier, +100% Mass / −10% Warp speed');
+  check('rigtext', 'Synchronizers, structure rigs and modules have none', [rigBonuses(tid('Medium Caldari Navy Synchronizer')), rigBonuses(tid('Standup M-Set Structure Target Multiplexing I')), rigBonuses(tid('Gyrostabilizer II'))].every(x => x === null) ? 1 : 0, 1, 0);
+
   const rigNode = REAL_MODULE_BROWSER.rigs.find(n => n.id === 3874);
   check('sync', 'browser: three sizes under Rigs', (rigNode?.children ?? []).map(c => c.mods.length).join('/'), '11/11/9');
   check('sync', 'calibration 250 on every size', [...new Set(rigNode.children.flatMap(c => c.mods.map(m => m.calib)))].join(','), '250');

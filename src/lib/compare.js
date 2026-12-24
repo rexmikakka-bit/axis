@@ -286,7 +286,7 @@ const LOWER_IS_BETTER_TARGET_RE = /((Time|Material|Mat|Cost)Multiplier|Explosion
 // which drops it into the glyph line via IGNORED; the per-attribute locks read direction for every
 // attribute the sort sheet offers, and a calibration lock would have kept exactly the wrong half.
 const LOWER_IS_BETTER_TARGETS = new Set(['mass', 'strEngMatBonus', 'upgradeCost']);
-function correctedHighIsGood(attrID) {
+export function correctedHighIsGood(attrID) {
   const name = ATTR_ID_TO_NAME[attrID];
   if (name && (LOWER_IS_BETTER_TARGET_RE.test(name) || LOWER_IS_BETTER_TARGETS.has(name))) return false;
   return attrHighIsGood(attrID);

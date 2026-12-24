@@ -38,6 +38,7 @@ import { useSwipeBack } from "../lib/use-swipe-back.js";
 import { t } from "../lib/i18n.js";
 import { parseItemLink, resolveItemLink } from "../lib/abyssal-paste.js";
 import { synchronizerBonuses } from "../lib/synchronizer.js";
+import { rigBonuses, rigLine } from "../lib/rig-bonuses.js";
 let _typeDescsCache = null;
 function useTypeDescriptions() {
   const [descs, setDescs] = useState(null);
@@ -1393,6 +1394,31 @@ function SynchronizerBonuses({sync, attrs, eng}) {
   );
 }
 
+// An ordinary rig's bonuses and drawbacks in words (lib/rig-bonuses.js), laid out like the trait
+// lines a subsystem's Traits tab shows: the number, then what it applies to. Fitted, the number is the
+// skilled one, so a rigging skill's halved drawback reads 5% here and keeps its breakdown in the
+// attribute list below.
+function RigBonuses({rig, attrs, eng}) {
+  const val = (k) => eng ? eng.get(k) : attrs[k];
+  const Group = ({label, rows, color}) => rows.length > 0 && (
+    <div style={{marginBottom:8}}>
+      <div style={{fontSize:10,fontWeight:700,color:C.textMute,textTransform:'uppercase',letterSpacing:.5,marginBottom:4}}>{label}</div>
+      {rows.map((r, i) => (
+        <div key={i} style={{display:'flex',gap:6,padding:'2px 0'}}>
+          <span style={{fontSize:12,fontWeight:700,color,flexShrink:0,fontVariantNumeric:'tabular-nums'}}>{rigLine(r, val(r.attr))}</span>
+          <span style={{fontSize:12,color:C.textMid}}>{r.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <div style={{marginBottom:12}}>
+      <Group label={t("Bonuses")} rows={rig.bonuses} color={C.rig}/>
+      <Group label={t("Drawbacks")} rows={rig.drawbacks} color={C.danger}/>
+    </div>
+  );
+}
+
 function ItemInfoPanel({typeID, item, mutaplasmid, overrides,baseOverrides, rolled, bleed=14, hideName,priceContent}) {
   const typeDescriptions = useTypeDescriptions();
   // Which rows are showing their modifier breakdown, and the traced twin of `item` that supplies it.
@@ -1439,6 +1465,9 @@ function ItemInfoPanel({typeID, item, mutaplasmid, overrides,baseOverrides, roll
   // attributes behind them are left out of the list below rather than shown twice.
   const sync = synchronizerBonuses(typeID);
   const syncKeys = new Set(sync?.attrs ?? []);
+  // Any other rig's, in words. Its raw attributes stay in the list: that is where a changed one
+  // (the drawback, under a rigging skill) keeps its ▶ breakdown.
+  const rig = sync ? null : rigBonuses(typeID);
 
   // Build section rows
   const shownKeys = new Set(syncKeys);
@@ -1593,6 +1622,7 @@ function ItemInfoPanel({typeID, item, mutaplasmid, overrides,baseOverrides, roll
         </div>
       )}
       {sync && <SynchronizerBonuses sync={sync} attrs={attrs} eng={eng}/>}
+      {rig && <RigBonuses rig={rig} attrs={attrs} eng={eng}/>}
       {/* Base resistances — right under Required Skills, same slot on every item that has them,
           rather than wherever Shield happened to fall in the attribute section order. */}
       {resistLayers.length > 0 && (
