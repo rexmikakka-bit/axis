@@ -28,7 +28,8 @@ import { itemKind, defaultAction, dragProps, fitDragProps } from "./items.js";
 import AbyssalPane from "./AbyssalPane.jsx";
 import { IS_WEB } from "./os-window.js";
 import { DesktopAppNote } from "./update-check.jsx";
-import { makeFork, makeCopy, applyFork, families, searchFamily, parentOf } from "../lib/fit-lineage.js";
+import { makeFork, makeCopy, applyFork, families, searchFamily, parentOf, promoteFork } from "../lib/fit-lineage.js";
+import { CompareSheet, defaultCompareTarget } from "../components/CompareSheet.jsx";
 
 // The desktop Browser (docs/desktop-handoff.md, "Browser"): one window, Market and Ships, as in
 // pyfa. Both are trees that EXPAND IN PLACE — a caret per category, children indented beneath it —
@@ -470,6 +471,7 @@ function ShipsPane({ s }) {
   const tree = useMemo(() => buildShipTaxonomy(), []);
   const [open, setOpen] = useState(() => new Set());
   const [openFams, setOpenFams] = useState({});   // fork families opened/shut by hand; absent = the default
+  const [comparing, setComparing] = useState(null);   // {ship, id}: the fit whose Compare dialog is open
   const [search, setSearch] = useState("");
   const [renaming, setRenaming] = useState(null);   // {ship, id, at}: the fit, and which of its rows is the field
   const [ctx, setCtx] = useState(null);   // {x, y, items}
@@ -593,6 +595,9 @@ function ShipsPane({ s }) {
       { label: t("Fork"), onSelect: () => duplicate(ship, fit, true) },
       // The phone's "Fork of …" link under the fit name: the way back up a family.
       parentOf(fitsDB[ship], fit) && { label: t("Open the fit this was forked from"), onSelect: () => s.loadFit(ship, parentOf(fitsDB[ship], fit).name) },
+      parentOf(fitsDB[ship], fit) && { label: t("Promote {name} over {parent}", { name: fit.name, parent: parentOf(fitsDB[ship], fit).name }),
+        onSelect: () => s.setFitsDB(prev => ({ ...prev, [ship]: promoteFork(prev[ship], fit) })) },
+      { label: `${t("Compare with…")}`, onSelect: () => setComparing({ ship, id: fit.id }) },
       { label: `${t("Tags")}…`, onSelect: () => setTagFit({ ship, id: fit.id }) },
       { label: t("Ship info"), icon: eveIcon(tidByName(ship), 32), onSelect: () => insp.inspect(typeTarget(tidByName(ship)), "info") },
       { divider: true },
@@ -747,6 +752,14 @@ function ShipsPane({ s }) {
       )}
       {ctx && <ContextMenu x={ctx.x} y={ctx.y} items={ctx.items} onClose={() => setCtx(null)} />}
       {tagDialogs}
+      {/* The phone's compare sheet (components/CompareSheet.jsx), as a centred dialog. */}
+      {comparing && (() => {
+        const f = fitsDB[comparing.ship]?.find(x => x.id === comparing.id);
+        return f && <CompareSheet dialog ship={comparing.ship} fit={f} fitsDB={fitsDB} sourceSkills={s.sourceSkills} factorInReload={s.factorInReload}
+          initialOther={defaultCompareTarget(fitsDB, comparing.ship, f)}
+          onPromote={p => s.setFitsDB(prev => ({ ...prev, [comparing.ship]: promoteFork(prev[comparing.ship], p) }))}
+          onClose={() => setComparing(null)} />;
+      })()}
     </>
   );
 }

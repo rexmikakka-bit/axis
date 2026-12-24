@@ -9918,6 +9918,39 @@ Nanofiber Internal Structure II
   // volleys and the [ceno] breacher DPS, which read 1.25x when the engine also boosted them.
 }
 
+// FIT COMPARE — lib/fit-compare.js: two saved fits, as the compare sheet shows them. A gyro swapped
+//      for a web must show DPS falling (red for the second fit) and speed unchanged, an ammo swap must
+//      read as one "~" line rather than a removal and an addition, and two unrelated fits must not
+//      open every section at once.
+{
+  console.log('\nFIT COMPARE');
+  const FC = await import('./lib/fit-compare.js');
+  const ship = lookupShip('Rupture');
+  const mk = (eft) => { const p = parseEFT(eft); return { slots: buildSlotsFromEFT(ship, p.mods, p.subsystems), drones: [], implants: [], boosters: [] }; };
+  const A = mk('[Rupture, a]\nGyrostabilizer II\n\n\n200mm AutoCannon II, Republic Fleet EMP S\n200mm AutoCannon II, Republic Fleet EMP S');
+  const B = mk('[Rupture, b]\n\nStasis Webifier II\n\n200mm AutoCannon II, Republic Fleet EMP S\n200mm AutoCannon II, Republic Fleet Phased Plasma S');
+  const csA = FC.savedFitStats('Rupture', A, undefined), csB = FC.savedFitStats('Rupture', B, undefined);
+  const st = FC.statSections(csA, csB);
+  const row = (k) => st.sections.flatMap(s => s.rows).find(r => r.key === k);
+  check('fcompare', 'DPS differs, and the first fit is better', row('dps')?.better, 'a');
+  check('fcompare', 'the DPS row carries both real values', Math.abs(row('dps').a - csA.totalDps.total) < 1e-9 ? 1 : 0, 1, 0);
+  check('fcompare', 'an unchanged stat is left out', row('align') ? 1 : 0, 0, 0);
+  check('fcompare', 'and counted as unchanged', st.unchanged > 20 ? 1 : 0, 1, 0);
+  check('fcompare', 'a small diff keeps every section open', st.sections.every(s => s.open) ? 1 : 0, 1, 0);
+  const ld = FC.loadoutDiff(A, B);
+  const highs = ld.groups.find(g => g.key === 'high')?.lines ?? [];
+  check('fcompare', 'an ammo swap is one ~ line', highs.map(l => `${l.kind}${l.n}`).join(','), '~1');
+  check('fcompare', 'naming both charges', `${highs[0]?.from?.ammo} > ${highs[0]?.to?.ammo}`, 'Republic Fleet EMP S > Republic Fleet Phased Plasma S');
+  check('fcompare', 'a swapped low is a removal', (ld.groups.find(g => g.key === 'low')?.lines ?? []).map(l => `${l.kind}${l.name}`).join(','), '-Gyrostabilizer II');
+  check('fcompare', 'a rolled module differs from a plain one of the same name',
+    FC.listDiff([{ name: 'X', variant: '' , label: {} }], [{ name: 'X', variant: 'roll', label: { rolled: true } }]).map(l => l.kind).join(), '~');
+  // Unrelated fits: lots of rows, so only the headline starts open.
+  const C2 = mk('[Rupture, armor]\n1600mm Steel Plates II\nEnergized Adaptive Nano Membrane II\nDamage Control II\n\n10MN Afterburner II\n\n425mm AutoCannon II, Barrage M');
+  const busy = FC.statSections(csA, FC.savedFitStats('Rupture', C2, undefined));
+  check('fcompare', 'a busy compare opens only the headline', busy.changed > FC.HEADLINE_LIMIT && busy.sections.filter(s => s.open).map(s => s.key).join() === 'headline' ? 1 : 0, 1, 0);
+  check('fcompare', 'cap: stable beats running dry', FC.capScore({ capStable: true, capLevel: 0.2 }) > FC.capScore({ capStable: false, capTime: 3000 }) ? 1 : 0, 1, 0);
+}
+
 // CARGO MOVES — lib/fit-ops.js: a module out of the fit into the hold and back, for both apps.
 //      The module keeps its roll; its charges come with it; fitting it back obeys the module
 //      browser's rules (fitPlacementError) and refuses with "No available slots" when the rack is full.
@@ -10028,6 +10061,15 @@ Nanofiber Internal Structure II
   check('lineage', 'search: a mid fork brings its own forks and the dimmed root', sf([3]), '~1[3,5]');
   check('lineage', 'search: a leaf fork alone', sf([4]), '~1[4]');
   check('lineage', 'search: nothing matched', sf([2]), 'none');
+  // Promote: 3 (a fork of 1, with fork 5) over 1; 1's other fork 4 follows the new head.
+  const lin = (list) => list.map(f => `${f.id}${f.forkOf ? '<' + list.find(p => p.uid === f.forkOf)?.id : ''}`).join(' ');
+  const promoted = L.promoteFork(db.Rupture, db.Rupture.find(f => f.id === 3));
+  check('lineage', 'promote: the fork takes its parent\'s place and family', lin(promoted), '3 2 1<3 4<3 5<3');
+  // Back again puts 1 on top; every fork follows the head, so 5 (3's own fork) now sits under 1.
+  check('lineage', 'promote: and back again puts the parent back on top', lin(L.promoteFork(promoted, promoted.find(f => f.id === 1))), '1 2 3<1 4<1 5<1');
+  check('lineage', 'promote: a root is left alone', L.promoteFork(db.Rupture, db.Rupture[0]) === db.Rupture ? 1 : 0, 1, 0);
+  const deep = L.promoteFork(db.Rupture, db.Rupture.find(f => f.id === 5));
+  check('lineage', 'promote: a fork of a fork climbs one level', lin(deep), '1 2 5<1 4<1 3<5');
   check('lineage', 'parentOf finds the parent', L.parentOf(db.Rupture, c)?.id, 3, 0);
   check('lineage', 'a root has none', L.parentOf(db.Rupture, parent) === null ? 1 : 0, 1, 0);
 

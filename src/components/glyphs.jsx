@@ -89,6 +89,14 @@ export const IconFork = (p) => (
   </Glyph>
 );
 
+// Two opposed arrows: this fit against another one.
+export const IconCompare = (p) => (
+  <Glyph {...p}>
+    <path d="M4 8.5h14"/><path d="M14.5 5 18 8.5 14.5 12"/>
+    <path d="M20 15.5H6"/><path d="M9.5 12 6 15.5 9.5 19"/>
+  </Glyph>
+);
+
 export const IconPencil = (p) => (
   <Glyph {...p}>
     <path d="M4 20l.9-3.6a1 1 0 0 1 .27-.48L16.1 4.9a1.5 1.5 0 0 1 2.12 0l1.88 1.88a1.5 1.5 0 0 1 0 2.12L9.08 19.83a1 1 0 0 1-.48.27z"/>

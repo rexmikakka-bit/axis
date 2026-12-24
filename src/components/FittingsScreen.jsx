@@ -18,10 +18,11 @@ import { useSheetDrag, sheetTransform, SheetGrabber, SHEET_EXIT_MS, dismissKeybo
 import { BACK_SCREEN } from "../lib/back-button.js";
 import { useBackHandler } from "../lib/use-back-handler.js";
 import { useSwipeGesture } from "../lib/use-swipe-back.js";
-import { IconPencil, IconCopy, IconFork, IconClose, IconTag } from "./glyphs.jsx";
+import { IconPencil, IconCopy, IconFork, IconClose, IconTag, IconCompare } from "./glyphs.jsx";
+import { CompareSheet, defaultCompareTarget } from "./CompareSheet.jsx";
 import { t } from "../lib/i18n.js";
 import { IS_WEB_BUILD, phoneAppUrl } from "../lib/web-build.js";
-import { makeFork, makeCopy, applyFork, families, searchFamily, parentOf } from "../lib/fit-lineage.js";
+import { makeFork, makeCopy, applyFork, families, searchFamily, parentOf, promoteFork } from "../lib/fit-lineage.js";
 
 // Module scope on purpose: FittingsScreen reads this inside a useState initializer, which runs
 // BEFORE a const declared later in the component body exists — the temporal dead zone would throw
@@ -846,6 +847,7 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
   // Which fork families the user has opened or closed by hand, by `${ship}:${root uid or id}`.
   // Absent means the default: closed, unless the open fit is one of the forks.
   const[openFams,setOpenFams]=useState({});
+  const[compareOpen,setCompareOpen]=useState(false);
   // Non-finite ids are FILTERED, not just defaulted. One fit with no `id` used to make this
   // `Math.max(m, undefined + 1)` -> NaN, and NaN is sticky: every fit created afterwards got
   // id NaN. That is invisible until something compares ids, because NaN === NaN is false — the
@@ -1364,7 +1366,15 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
             space now carries the one verb that had no home on this screen: tagging was reachable only
             from the fit BROWSER, so filing the fit you were actually working on meant leaving it.
             Opens the same TagSheet the browser rows do, against the same fit record. */}
-        <div style={{width:70,flexShrink:0,display:"flex",justifyContent:"flex-end",alignItems:"center"}}>
+        <div style={{width:70,flexShrink:0,display:"flex",justifyContent:"flex-end",alignItems:"center",gap:4}}>
+          {/* Compare this fit with another (components/CompareSheet.jsx), its parent by default. */}
+          {activeFitRecord&&Object.values(fitsDB).some(l=>l.some(f=>f!==activeFitRecord))&&(
+            <button onClick={()=>{haptic("light");setCompareOpen(true);}} className="press"
+              title={t("Compare with another fit")} aria-label={t("Compare with another fit")}
+              style={{display:"flex",alignItems:"center",padding:"4px 7px",lineHeight:1,cursor:"pointer",borderRadius:7,
+                      background:C.surfaceAlt,border:`1px solid ${C.border}`,color:C.textMid}}>
+              <IconCompare size={14}/></button>
+          )}
           {activeFitRecord&&(()=>{
             const tint=activeFitTags.length?colorForTag(activeFitTags[0],tagColors):null;
             return(<button onClick={()=>{haptic("light");setTagSheet({ship:activeFit.ship,fitId:activeFitRecord.id});}}
@@ -1397,5 +1407,9 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
       </div>
     </div>
     {tagSheetEl}
+    {compareOpen&&activeFitRecord&&<CompareSheet ship={activeFit.ship} fit={activeFitRecord} fitsDB={fitsDB} sourceSkills={sourceSkills}
+      factorInReload={factorInReload} initialOther={defaultCompareTarget(fitsDB,activeFit.ship,activeFitRecord)}
+      onPromote={f=>setFitsDB(prev=>({...prev,[activeFit.ship]:promoteFork(prev[activeFit.ship],f)}))}
+      onClose={()=>setCompareOpen(false)}/>}
   </div>);
 }

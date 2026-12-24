@@ -92,6 +92,34 @@ export function familyOrder(fits) {
 }
 
 /**
+ * One hull's fits with the fork `fit` PROMOTED over its parent: it takes the parent's place (the
+ * parent's own parent, or the root, and its spot in the list), the parent becomes its fork, and the
+ * parent's other forks move under it. The fork's own forks stay with it. Promoting the old parent
+ * straight back puts it back on top, but not exactly as before: the forks follow whoever is head, so
+ * the promoted fit's own forks end up under the old parent too. Unchanged list when `fit` has no
+ * parent here.
+ */
+export function promoteFork(fits, fit) {
+  const list = fits ?? [];
+  const me = list.find(f => f.id === fit.id) ?? fit;
+  const parent = parentOf(list, me);
+  if (!parent || !me.uid) return list;
+  const iMe = list.indexOf(me), iParent = list.indexOf(parent);
+  const out = list.map(f => {
+    if (f === me) {
+      const { forkOf: _old, ...rest } = me;
+      return parent.forkOf ? { ...rest, forkOf: parent.forkOf } : rest;
+    }
+    if (f === parent) return { ...parent, forkOf: me.uid };
+    if (f.forkOf === parent.uid) return { ...f, forkOf: me.uid };
+    return f;
+  });
+  // Swapped in the list as well, so a root's family keeps the position in the hull list it had.
+  [out[iMe], out[iParent]] = [out[iParent], out[iMe]];
+  return out;
+}
+
+/**
  * One hull's fits as collapsible families: [{root, forks: [{fit, parent}]}]. Every descendant of a
  * root is listed FLAT under it (forks of forks included, parent before child), so the list steps in
  * one level however deep a family goes; `parent` is what a row names when it is not the root.
