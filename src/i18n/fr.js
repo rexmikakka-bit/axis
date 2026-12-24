@@ -1606,6 +1606,7 @@ export default {
   "click: on/off · double-click or right-click: overheat · hold or ctrl-click: offline": "clic : marche/arrêt · double-clic ou clic droit : surchauffe · maintenir ou Ctrl-clic : hors ligne",
   "copy": "copie",
   "fork": "dérivé",
+  "{n} forks": { one: "{n} dérivé", other: "{n} dérivés" },
   "Fork": "Dériver",
   "Fork {name}": "Dériver {name}",
   "Fork of {name}": "Dérivé de {name}",

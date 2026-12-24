@@ -1605,6 +1605,7 @@ export default {
   "click: on/off · double-click or right-click: overheat · hold or ctrl-click: offline": "clic: encender/apagar · doble clic o clic derecho: sobrecalentar · mantener o Ctrl-clic: desconectar",
   "copy": "copia",
   "fork": "bifurcación",
+  "{n} forks": { one: "{n} bifurcación", other: "{n} bifurcaciones" },
   "Fork": "Bifurcar",
   "Fork {name}": "Bifurcar {name}",
   "Fork of {name}": "Bifurcación de {name}",

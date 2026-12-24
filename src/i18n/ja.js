@@ -1541,6 +1541,7 @@ export default {
   "click: on/off · double-click or right-click: overheat · hold or ctrl-click: offline": "クリック：オン/オフ · ダブルクリックか右クリック：オーバーヒート · 長押しか Ctrl+クリック：オフライン",
   "copy": "コピー",
   "fork": "派生",
+  "{n} forks": "{n} 件の派生",
   "Fork": "派生",
   "Fork {name}": "「{name}」から派生",
   "Fork of {name}": "「{name}」から派生",

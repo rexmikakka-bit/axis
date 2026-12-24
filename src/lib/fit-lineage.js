@@ -92,6 +92,37 @@ export function familyOrder(fits) {
 }
 
 /**
+ * One hull's fits as collapsible families: [{root, forks: [{fit, parent}]}]. Every descendant of a
+ * root is listed FLAT under it (forks of forks included, parent before child), so the list steps in
+ * one level however deep a family goes; `parent` is what a row names when it is not the root.
+ */
+export function families(fits) {
+  const list = fits ?? [];
+  const out = [];
+  for (const { fit, depth } of familyOrder(list)) {
+    if (depth === 0 || !out.length) out.push({ root: fit, forks: [] });
+    else out[out.length - 1].forks.push({ fit, parent: parentOf(list, fit) });
+  }
+  return out;
+}
+
+/**
+ * What a search shows of one family, given which fits matched: a matching fit pulls in every fork
+ * below it, and a matching fork brings its root along as context (`rootDim`, since the root itself
+ * did not match). Forks unrelated to any hit stay out. null when nothing in the family matched.
+ */
+export function searchFamily(family, isHit) {
+  const rootHit = !!isHit(family.root);
+  const shown = new Set(rootHit ? [family.root] : []);
+  const forks = [];
+  for (const x of family.forks) {
+    if (isHit(x.fit) || shown.has(x.parent)) { shown.add(x.fit); forks.push(x); }
+  }
+  if (!rootHit && !forks.length) return null;
+  return { root: family.root, rootDim: !rootHit, forks };
+}
+
+/**
  * One hull's fits after `deleted` is removed, its forks re-pointed at its own parent (or made roots),
  * so deleting the middle of a family never strands the rest of it.
  */

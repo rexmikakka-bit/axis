@@ -1540,6 +1540,7 @@ export default {
   "click: on/off · double-click or right-click: overheat · hold or ctrl-click: offline": "클릭: 켜기/끄기 · 더블클릭 또는 우클릭: 오버히트 · 길게 누르기 또는 Ctrl+클릭: 오프라인",
   "copy": "사본",
   "fork": "파생",
+  "{n} forks": "파생 {n}개",
   "Fork": "파생",
   "Fork {name}": "「{name}」에서 파생",
   "Fork of {name}": "「{name}」에서 파생됨",

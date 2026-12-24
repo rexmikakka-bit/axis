@@ -10017,6 +10017,17 @@ Nanofiber Internal Structure II
   const plain = L.makeCopy(db.Rupture.find(f => f.id === 3), { id: 9, name: 'PvP copy 2' });
   check('lineage', 'a plain copy of a fork is a root with no uid', !plain.uid && !plain.forkOf && plain.slots.high[0].name === 'Changed' ? 1 : 0, 1, 0);
   check('lineage', 'and sits flat in the family order', order([...db.Rupture, plain]), '1@0 3@1 5@2 4@1 2@0 9@0');
+  // The collapsible list: every descendant flat under its root, a fork of a fork naming its parent.
+  const fams = L.families(db.Rupture);
+  const famStr = (F) => `${F.root.id}[${F.forks.map(x => `${x.fit.id}<${x.parent.id}`).join(',')}]`;
+  check('lineage', 'families: forks of forks flatten under the root', fams.map(famStr).join(' '), '1[3<1,5<3,4<1] 2[]');
+  // Search: a hit pulls in the forks below it; a fork hit brings its root as dimmed context.
+  const hitOf = (...ids) => (f) => ids.includes(f.id);
+  const sf = (ids) => { const b = L.searchFamily(fams[0], hitOf(...ids)); return b ? `${b.rootDim ? '~' : ''}${b.root.id}[${b.forks.map(x => x.fit.id).join(',')}]` : 'none'; };
+  check('lineage', 'search: the root matching shows the whole family', sf([1]), '1[3,5,4]');
+  check('lineage', 'search: a mid fork brings its own forks and the dimmed root', sf([3]), '~1[3,5]');
+  check('lineage', 'search: a leaf fork alone', sf([4]), '~1[4]');
+  check('lineage', 'search: nothing matched', sf([2]), 'none');
   check('lineage', 'parentOf finds the parent', L.parentOf(db.Rupture, c)?.id, 3, 0);
   check('lineage', 'a root has none', L.parentOf(db.Rupture, parent) === null ? 1 : 0, 1, 0);
 

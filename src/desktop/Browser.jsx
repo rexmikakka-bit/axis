@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { C } from "../theme.js";
 import { t } from "../lib/i18n.js";
 import { TYPES, tidByName, usesTurretHardpoint, usesLauncherHardpoint } from "../calc.js";
@@ -28,7 +28,7 @@ import { itemKind, defaultAction, dragProps, fitDragProps } from "./items.js";
 import AbyssalPane from "./AbyssalPane.jsx";
 import { IS_WEB } from "./os-window.js";
 import { DesktopAppNote } from "./update-check.jsx";
-import { makeFork, makeCopy, applyFork, familyOrder, parentOf } from "../lib/fit-lineage.js";
+import { makeFork, makeCopy, applyFork, families, searchFamily, parentOf } from "../lib/fit-lineage.js";
 
 // The desktop Browser (docs/desktop-handoff.md, "Browser"): one window, Market and Ships, as in
 // pyfa. Both are trees that EXPAND IN PLACE — a caret per category, children indented beneath it —
@@ -469,6 +469,7 @@ function ShipsPane({ s }) {
   const insp = useInspect();
   const tree = useMemo(() => buildShipTaxonomy(), []);
   const [open, setOpen] = useState(() => new Set());
+  const [openFams, setOpenFams] = useState({});   // fork families opened/shut by hand; absent = the default
   const [search, setSearch] = useState("");
   const [renaming, setRenaming] = useState(null);   // {ship, id, at}: the fit, and which of its rows is the field
   const [ctx, setCtx] = useState(null);   // {x, y, items}
@@ -566,7 +567,10 @@ function ShipsPane({ s }) {
 
   // `withShip`: say which hull, for a row outside its hull's branch (Recent fits, a tag's fits).
   // `hideTag`: the tag whose branch this row is in, which its row needn't repeat.
-  const fitRow = (ship, fit, depth, withShip = false, hideTag = null) => {
+  // `fam` (forks, as the phone's FitRow): `forkToggle` {n, open, onToggle} is a family root's
+  // "N forks" chip, `forkNote` names a fork's parent when that is not the root, `dim` marks a root
+  // a search brought in only as context.
+  const fitRow = (ship, fit, depth, withShip = false, hideTag = null, fam = {}) => {
     const tags = tagsOf(fit).filter(x => !hideTag || tagKey(x) !== tagKey(hideTag));
     const on = s.activeFit?.ship === ship && s.activeFit?.fitName === fit.name;
     // A fit can be listed more than once (its hull, Recent fits, each of its tags). Only the row
@@ -597,17 +601,20 @@ function ShipsPane({ s }) {
     // A fit is the one tree item where a single click acts: opening it IS selecting it, as in
     // pyfa's ship browser. Right click carries the rest.
     return (
-      <div key={fit.id} style={{ display: "flex", alignItems: "center" }}>
+      <div key={fit.id} style={{ display: "flex", alignItems: "center", opacity: fam.dim ? 0.6 : 1 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <TreeRow depth={depth} leaf selected={on} icon={eveIcon(tidByName(ship), 32)} iconSize={24} onClick={() => s.loadFit(ship, fit.name)}
             label={<>
               <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>{withShip ? <><span style={{ color: C.textMid }}>{ship}</span> {fit.name}</> : fit.name}</span>
               {/* The phone's subtitle. `modified` is a string baked at save time, shown as stored. */}
-              {fit.modified && <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", fontSize: 11.5, color: C.textMute, marginTop: 1 }}>{t("Modified {date}", { date: fit.modified })}</span>}
+              {(fit.modified || fam.forkNote) && <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", fontSize: 11.5, color: C.textMute, marginTop: 1 }}>
+                {[fam.forkNote && t("Fork of {name}", { name: fam.forkNote }), fit.modified && t("Modified {date}", { date: fit.modified })].filter(Boolean).join(" · ")}</span>}
               {/* Its tags, as the phone's row shows them; the "+" opens its Tags… dialog. */}
-              {(tags.length > 0 || on) && <span style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 3 }}>
+              {(tags.length > 0 || on || fam.forkToggle) && <span style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 3 }}>
+                {fam.forkToggle && <TagChip name={`${fam.forkToggle.open ? "▾" : "▸"} ${t({ one: "{n} fork", other: "{n} forks" }, { n: fam.forkToggle.n })}`}
+                  color={C.accent} onClick={e => { e.stopPropagation(); fam.forkToggle.onToggle(); }} />}
                 {tags.map(x => <TagChip key={x} name={x} color={colorForTag(x, tagColors)} />)}
-                <TagChip name={tags.length ? "+" : `+ ${t("Tag")}`} color={C.textMid} dim onClick={e => { e.stopPropagation(); setTagFit({ ship, id: fit.id }); }} />
+                {(tags.length > 0 || on) && <TagChip name={tags.length ? "+" : `+ ${t("Tag")}`} color={C.textMid} dim onClick={e => { e.stopPropagation(); setTagFit({ ship, id: fit.id }); }} />}
               </span>}
             </>}
             onContextMenu={e => openCtx(e, actions)} title={t("Click to open · right-click for more · drag onto Projected or Command")} drag={fitDragProps(ship, fit.name)} />
@@ -635,8 +642,18 @@ function ShipsPane({ s }) {
         <TreeRow depth={depth} open={isOpen} label={sh.name} icon={eveIcon(sh.typeID, 32)} iconSize={24} sub={fits.length ? String(fits.length) : null} onClick={() => toggle(key)}
           onContextMenu={e => openCtx(e, hullMenu(sh, isOpen ? { label: t("Collapse"), onSelect: () => toggle(key) } : { label: t("Expand"), onSelect: () => toggle(key) }))} />
         {isOpen && <>
-          {/* As families (lib/fit-lineage.js): each fork one level in, under the fit it came from. */}
-          {familyOrder(fits).map(({ fit: f, depth: fd }) => fitRow(sh.name, f, depth + 1 + fd))}
+          {/* As families (lib/fit-lineage.js), the phone's rule: forks one level in under their root,
+              shut until opened unless the open fit is one of them. */}
+          {families(fits).map(({ root, forks }) => {
+            const key = `${sh.name}:${root.uid ?? root.id}`;
+            const famOpen = openFams[key] ?? forks.some(x => s.activeFit?.ship === sh.name && s.activeFit?.fitName === x.fit.name);
+            return (
+              <Fragment key={root.id}>
+                {fitRow(sh.name, root, depth + 1, false, null, forks.length ? { forkToggle: { n: forks.length, open: famOpen, onToggle: () => setOpenFams(p => ({ ...p, [key]: !famOpen })) } } : {})}
+                {famOpen && forks.map(({ fit: f, parent }) => fitRow(sh.name, f, depth + 2, false, null, { forkNote: parent && parent !== root ? parent.name : null }))}
+              </Fragment>
+            );
+          })}
           <TreeRow depth={depth + 1} leaf label={<span style={{ color: C.accent }}>+ {t("New Fit")}</span>} onClick={() => createFit(sh.name)}
             onContextMenu={e => openCtx(e, hullMenu(sh))} />
         </>}
@@ -663,15 +680,35 @@ function ShipsPane({ s }) {
   // laying out 1,500 rows on one keystroke froze the window for over a second on a big library.
   const dSearch = useDeferredValue(search);
   const q = dSearch.trim().toLowerCase();
-  const { hits, moreHits, shipHits } = useMemo(() => {
-    if (!q) return { hits: [], moreHits: 0, shipHits: [] };
+  const { hits, moreHits, hitKeys, shipHits } = useMemo(() => {
+    if (!q) return { hits: [], moreHits: 0, hitKeys: new Set(), shipHits: [] };
     const ranked = (rows, nameOf) => rows.map((r, i) => ({ r, i, sc: searchScore(nameOf(r), dSearch) }))
       .sort((a, b) => b.sc - a.sc || nameOf(a.r).length - nameOf(b.r).length || a.i - b.i).map(x => x.r);
     const all = ranked(Object.entries(fitsDB).flatMap(([ship, fits]) =>
       fits.filter(f => f.name.toLowerCase().includes(q) || tagsOf(f).some(tag => tag.toLowerCase().includes(q))).map(fit => ({ ship, fit }))), h => h.fit.name);
-    return { hits: all.slice(0, FIT_HIT_CAP), moreHits: Math.max(0, all.length - FIT_HIT_CAP),
+    return { hits: all.slice(0, FIT_HIT_CAP), moreHits: Math.max(0, all.length - FIT_HIT_CAP), hitKeys: new Set(all.map(h => `${h.ship}:${h.fit.id}`)),
       shipHits: ranked(tree.flatMap(n => shipsUnder(n)).filter(sh => nameMatchesQuery(sh.name, dSearch)), sh => sh.name).slice(0, 60) };
   }, [q, dSearch, fitsDB, tree]);
+  // Fit hits as their families, the phone's rule (lib/fit-lineage.js searchFamily): a matching fit
+  // brings the forks below it, a matching fork brings its root dimmed, and a family shows once, at
+  // its best-ranked hit.
+  const hitFamilies = () => {
+    const famsOf = new Map(), shown = new Set();
+    return hits.map(h => {
+      if (!famsOf.has(h.ship)) famsOf.set(h.ship, families(fitsDB[h.ship]));
+      const fam = famsOf.get(h.ship).find(F => F.root === h.fit || F.forks.some(x => x.fit === h.fit));
+      if (!fam || shown.has(fam)) return null;
+      shown.add(fam);
+      const block = searchFamily(fam, f => hitKeys.has(`${h.ship}:${f.id}`));
+      if (!block) return null;
+      return (
+        <Fragment key={`fam:${h.ship}:${block.root.id}`}>
+          {fitRow(h.ship, block.root, 0, false, null, { dim: block.rootDim })}
+          {block.forks.map(({ fit: f, parent }) => fitRow(h.ship, f, 1, false, null, { forkNote: parent && parent !== block.root ? parent.name : null }))}
+        </Fragment>
+      );
+    });
+  };
   // The fits you opened last (the session's recentFits, newest first), above the tree; a toggle hides
   // them and is remembered. Each is a normal fit row, labelled with its hull since it sits outside it.
   const [showRecent, setShowRecent] = useState(() => { try { return localStorage.getItem(RECENT_KEY) !== "0"; } catch { return true; } });
@@ -695,7 +732,7 @@ function ShipsPane({ s }) {
         {/* Hidden until something is tagged, as on the phone: an empty section is just chrome. */}
         {!q && tagList.length > 0 && tagsSection()}
         {q
-          ? <>{shipHits.map(sh => hullRow(sh, 0))}{hits.map(h => fitRow(h.ship, h.fit, 0))}
+          ? <>{shipHits.map(sh => hullRow(sh, 0))}{hitFamilies()}
               {moreHits > 0 && <div style={{ padding: "6px 12px", fontSize: 12, color: C.textMute }}>{t("{n} more fits match. Keep typing to narrow it down.", { n: moreHits })}</div>}
               {!shipHits.length && !hits.length && <div style={{ padding: "10px 12px", fontSize: 13, color: C.textMid }}>{t("No ships or fits found")}</div>}</>
           : tree.map(n => nodeRow(n, 0))}

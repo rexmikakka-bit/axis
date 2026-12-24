@@ -1590,6 +1590,7 @@ export default {
   "click: on/off · double-click or right-click: overheat · hold or ctrl-click: offline": "Klick: an/aus · Doppel- oder Rechtsklick: überhitzen · halten oder Strg-Klick: offline",
   "copy": "Kopie",
   "fork": "Abzweigung",
+  "{n} forks": { one: "{n} Abzweigung", other: "{n} Abzweigungen" },
   "Fork": "Abzweigen",
   "Fork {name}": "{name} abzweigen",
   "Fork of {name}": "Abgezweigt von {name}",

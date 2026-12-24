@@ -1535,6 +1535,7 @@ export default {
   "click: on/off · double-click or right-click: overheat · hold or ctrl-click: offline": "单击：开 / 关 · 双击或右键：超载 · 按住或 Ctrl+单击：离线",
   "copy": "副本",
   "fork": "分支",
+  "{n} forks": "{n} 个分支",
   "Fork": "分支",
   "Fork {name}": "从 {name} 建立分支",
   "Fork of {name}": "分支自 {name}",

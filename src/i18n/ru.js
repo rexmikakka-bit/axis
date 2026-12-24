@@ -1542,6 +1542,7 @@ export default {
   "click: on/off · double-click or right-click: overheat · hold or ctrl-click: offline": "щелчок: вкл/выкл · двойной или правый щелчок: перегрев · удержание или Ctrl+щелчок: офлайн",
   "copy": "копия",
   "fork": "ответвление",
+  "{n} forks": { one: "{n} ответвление", few: "{n} ответвления", many: "{n} ответвлений", other: "{n} ответвления" },
   "Fork": "Ответвить",
   "Fork {name}": "Ответвить «{name}»",
   "Fork of {name}": "Ответвление от «{name}»",

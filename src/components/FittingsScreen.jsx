@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useEffect } from "react";
+import { Fragment, useState, useRef, useMemo, useEffect } from "react";
 import { buildShipTaxonomy, shipsUnder, nodeAtPath } from "../lib/ship-taxonomy.js";
 import { nextFitId } from "../lib/fit-tabs.js";
 import { useTabSwipe, slideClass } from "../lib/use-tab-swipe.js";
@@ -21,7 +21,7 @@ import { useSwipeGesture } from "../lib/use-swipe-back.js";
 import { IconPencil, IconCopy, IconFork, IconClose, IconTag } from "./glyphs.jsx";
 import { t } from "../lib/i18n.js";
 import { IS_WEB_BUILD, phoneAppUrl } from "../lib/web-build.js";
-import { makeFork, makeCopy, applyFork, familyOrder, parentOf } from "../lib/fit-lineage.js";
+import { makeFork, makeCopy, applyFork, families, searchFamily, parentOf } from "../lib/fit-lineage.js";
 
 // Module scope on purpose: FittingsScreen reads this inside a useState initializer, which runs
 // BEFORE a const declared later in the component body exists — the temporal dead zone would throw
@@ -215,17 +215,19 @@ function TagSheet({fit, tagColors, allNames, onToggle, onClose}) {
 //
 // `act` bundles the eight handlers rather than threading them through every call site — Recent Fits
 // is a separate component and would otherwise forward all of them by hand.
-// `depth` (the hull's own list only): how many forks deep this fit is. The row steps in by a fixed
-// amount per level, capped so a long chain of forks still leaves the name room on a phone, and a
-// fork's name carries the ↳ that says which row above it came from.
-function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen, depth=0}){
+// Forks (lib/fit-lineage.js families): `depth` 1 steps a fork in under its family's root, ONE level
+// however deep the family goes, so a fork of a fork keeps its name on a phone; `forkNote` names its
+// parent when that is not the root. `forkToggle` ({n, open, onToggle}) is the root's "N forks" chip
+// that opens the family. `dim` is a root shown only as context for a fork a search found.
+function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen, depth=0, forkNote, forkToggle, dim}){
   const editing=act.editingFitId===fit.id;
   const btn=(border,color,bg)=>({width:36,height:36,borderRadius:6,background:bg??C.surfaceAlt,border,color,
     cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",padding:0,flexShrink:0,lineHeight:1});
   // A tag's own list already says which tag you are in; repeating it on all 30 rows is noise.
   const tags=tagsOf(fit).filter(tag=>!hideTag||tagKey(tag)!==tagKey(hideTag));
   return(<div style={{display:"flex",alignItems:"center",gap:8,padding:"12px 14px",background:active?C.accentLight:C.surface,
-                      border:`1px solid ${active?C.accentBorder:C.border}`,borderRadius:10,marginBottom:8,marginLeft:Math.min(depth,3)*16}}>
+                      border:`1px solid ${active?C.accentBorder:C.border}`,borderRadius:10,marginBottom:8,marginLeft:Math.min(depth,1)*16,
+                      opacity:dim?.6:1}}>
     {showShip&&<img src={eveIcon(Object.values(shipsByClass||{}).flat().find(s=>s.name===ship)?.typeID,64)}
       style={{width:32,height:32,borderRadius:4,objectFit:"contain",background:"#1a1a2e",flexShrink:0}}
       onError={e=>{e.target.style.display="none";}} alt=""/>}
@@ -245,11 +247,13 @@ function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen, d
         {/* `fit.modified` is a display STRING baked at save time ("Aug 6, 2026") and stored on the
             fit, so it stays in whatever language it was written in — reformatting it here would
             need a real date, which the record does not carry. */}
-        {showShip?`${ship} · ${t("Modified {date}",{date:fit.modified})}`:t("Modified {date}",{date:fit.modified})}</div>
+        {[showShip&&ship,forkNote&&t("Fork of {name}",{name:forkNote}),t("Modified {date}",{date:fit.modified})].filter(Boolean).join(" · ")}</div>
       {/* Only the `+`/`+ Tag` chip opens the tag sheet — the row itself used to carry that onClick,
           which (being a block-level flex container) covered the row's full width, not just the chips
           in it, and ate taps meant for opening the fit. An existing tag is not itself clickable. */}
       <div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:6}}>
+        {forkToggle&&<TagChip name={`${forkToggle.open?"▾":"▸"} ${t({one:"{n} fork",other:"{n} forks"},{n:forkToggle.n})}`}
+          color={C.accent} onClick={e=>{e.stopPropagation();haptic("light");forkToggle.onToggle();}}/>}
         {tags.map(tag=><TagChip key={tag} name={tag} color={colorForTag(tag,tagColors)}/>)}
         <TagChip name={tags.length?"+":`+ ${t("Tag")}`} color={C.textMid} dim
           onClick={e=>{e.stopPropagation();act.setTagSheet({ship,fitId:fit.id});}}/>
@@ -839,6 +843,9 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
   // than duplicated, so the horizontal-scroller escape and the axis lock only exist once.
   const {panelRef:_panel,slideDir:_slideDir,swipeHandlers:_swipeHandlers,goTo:_goTo}=useTabSwipe(FIT_SUBTABS,fitSubTab,setFitSubTab);
   const[search,setSearch]=useState("");
+  // Which fork families the user has opened or closed by hand, by `${ship}:${root uid or id}`.
+  // Absent means the default: closed, unless the open fit is one of the forks.
+  const[openFams,setOpenFams]=useState({});
   // Non-finite ids are FILTERED, not just defaulted. One fit with no `id` used to make this
   // `Math.max(m, undefined + 1)` -> NaN, and NaN is sticky: every fit created afterwards got
   // id NaN. That is invisible until something compares ids, because NaN === NaN is false — the
@@ -1009,6 +1016,14 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
       .sort((a,b)=>b.s-a.s||a.r._rank.length-b.r._rank.length||a.i-b.i)
       .map(x=>x.r);
   })():null;
+  // Per render of the results: which fits matched, each hull's families (built on first use), and
+  // which families have already been drawn.
+  const searchFams=(()=>{
+    const hits=new Set((searchResults||[]).filter(r=>r.type==="fit").map(r=>`${r.ship}:${r.fitId}`));
+    const cache=new Map();
+    const of=ship=>{if(!cache.has(ship))cache.set(ship,families(fitsDB[ship]));return cache.get(ship);};
+    return{hits,of,shown:new Set()};
+  })();
 
   // Same sheet the ship image in the fit header opens. Shared by the browse and fits views, which
   // are separate `return`s — hence one element reused rather than two copies. lookupShip resolves
@@ -1144,13 +1159,25 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
           // hulls is to act on what you find without navigating to it first. Resolved from fitsDB
           // rather than rendered from the result: the result is a snapshot of a search, and by the
           // time you tap, the row above it may already have been deleted.
+          //
+          // Fits come out as their FAMILY (lib/fit-lineage.js searchFamily), placed where its best hit
+          // ranked: a matching fit brings every fork below it, so searching a doctrine's name finds the
+          // variants that were renamed away from it, and a matching fork brings its root, dimmed, to
+          // say where it came from. A family shows once, however many of its fits matched.
           if(rr.type==="fit"){
-            const f=(fitsDB[rr.ship]||[]).find(x=>x.id===rr.fitId);
-            if(!f)return null;
-            return <FitRow key={`fit:${rr.ship}:${rr.fitId}`} ship={rr.ship} fit={f} act={fitRowAct}
-              tagColors={tagColors} showShip
+            const fam=searchFams.of(rr.ship).find(F=>F.root.id===rr.fitId||F.forks.some(x=>x.fit.id===rr.fitId));
+            if(!fam||searchFams.shown.has(fam))return null;
+            searchFams.shown.add(fam);
+            const block=searchFamily(fam,f=>searchFams.hits.has(`${rr.ship}:${f.id}`));
+            if(!block)return null;
+            const row=(f,extra)=><FitRow key={`fit:${rr.ship}:${f.id}`} ship={rr.ship} fit={f} act={fitRowAct}
+              tagColors={tagColors}
               active={activeFit?.ship===rr.ship&&activeFit?.fitName===f.name}
-              onOpen={()=>{setSelectedShip(rr.ship);setView("active");loadFit(rr.ship,f.name);}}/>;
+              onOpen={()=>{setSelectedShip(rr.ship);setView("active");loadFit(rr.ship,f.name);}} {...extra}/>;
+            return(<Fragment key={`fam:${rr.ship}:${block.root.id}`}>
+              {row(block.root,{showShip:true,dim:block.rootDim})}
+              {block.forks.map(({fit,parent})=>row(fit,{depth:1,forkNote:parent&&parent!==block.root?parent.name:null}))}
+            </Fragment>);
           }
           // A ship result navigates to a hull rather than acting on a saved thing, so it keeps its
           // own compact row.
@@ -1280,11 +1307,20 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
             name a button that says something else. */}
         {fits.length===0&&<div style={{textAlign:"center",color:C.textMute,marginTop:40,fontSize:13}}>{t("No saved fits — tap + {action} to start",{action:t("New Fit")})}</div>}
         {/* As families (lib/fit-lineage.js): each fork right under the fit it was forked from. */}
-        {familyOrder(fits).map(({fit,depth})=>(
-          <FitRow key={fit.id} ship={selectedShip} fit={fit} depth={depth} act={fitRowAct} tagColors={tagColors}
-            active={activeFit?.fitName===fit.name&&activeFit?.ship===selectedShip}
-            onOpen={()=>{loadFit(selectedShip,fit.name);setView("active");}}/>
-        ))}
+        {/* Collapsed by default, so a hull with a dozen experiments still reads as its handful of
+            real fits; a family holding the fit you have open starts open, so you can see where you
+            are. A tap on the chip overrides either default until you leave the app. */}
+        {families(fits).map(({root,forks})=>{
+          const isActive=f=>activeFit?.fitName===f.name&&activeFit?.ship===selectedShip;
+          const key=`${selectedShip}:${root.uid??root.id}`;
+          const open=openFams[key]??forks.some(x=>isActive(x.fit));
+          const row=(fit,extra)=><FitRow key={fit.id} ship={selectedShip} fit={fit} act={fitRowAct} tagColors={tagColors}
+            active={isActive(fit)} onOpen={()=>{loadFit(selectedShip,fit.name);setView("active");}} {...extra}/>;
+          return(<Fragment key={root.id}>
+            {row(root,forks.length?{forkToggle:{n:forks.length,open,onToggle:()=>setOpenFams(p=>({...p,[key]:!open}))}}:{})}
+            {open&&forks.map(({fit,parent})=>row(fit,{depth:1,forkNote:parent&&parent!==root?parent.name:null}))}
+          </Fragment>);
+        })}
       </div>
       {tagSheetEl}
     </div>);
