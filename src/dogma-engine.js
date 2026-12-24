@@ -1569,7 +1569,7 @@ export class Fit {
 
       // "Do not adapt": apply the module's own (even-spread) resonances, no simulation.
       if (setting === 'disable') {
-        for (let i = 0; i < 4; i++) ship.attrs.applyMod(AID[RAH_RES[i]] ?? RAH_RES[i], 0, modRes[i], false);
+        for (let i = 0; i < 4; i++) ship.attrs.applyMod(AID[RAH_RES[i]] ?? RAH_RES[i], 0, modRes[i], false, null, _trace ? this._sourceOf(m) : null);
         m._rahAdapted = modRes.slice();
         continue;
       }
@@ -1630,7 +1630,8 @@ export class Fit {
       for (let i = 0; i < 4; i++) average[i] = Math.round((average[i] / n) * 1000) / 1000;
 
       // Apply averaged resonances to the ship (op0 PreMul, stacking-penalised → pyfa preMul group).
-      for (let i = 0; i < 4; i++) ship.attrs.applyMod(AID[RAH_RES[i]] ?? RAH_RES[i], 0, average[i], false);
+      // Named, so the ship sheet's resist breakdown says "Reactive Armor Hardener" rather than "Other".
+      for (let i = 0; i < 4; i++) ship.attrs.applyMod(AID[RAH_RES[i]] ?? RAH_RES[i], 0, average[i], false, null, _trace ? this._sourceOf(m) : null);
       m._rahAdapted = average.slice();
     }
 

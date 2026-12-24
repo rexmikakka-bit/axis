@@ -522,7 +522,27 @@ export function ShipInfoSheet({ship, cs, onClose, embedded = false}) {
   // The unit suffixes in F above are deliberately NOT translated: they are SI or CCP symbols (tf, MW,
   // GJ, m³, AU/s) that read the same in every EVE client, and the two columns they sit in are sized
   // for them.
+  // The twelve resistances as rows, so each gets the same ▶ breakdown as every other changed
+  // attribute — the stacking penalty between hardeners, a damage control and resist rigs is the
+  // thing worth seeing here. From a fit only: the engine holds RESONANCES (the fraction let through)
+  // and F.res prints the resist. The base is the hull TYPE's own value, not the engine's getBase():
+  // hull resist bonuses do not stack, so the engine folds them (a Damage Control's hull part) straight
+  // into its base, which would print 59.8% as a Rupture's "base" hull resist instead of 33%.
+  // The "Base Resistances" bars above stay as the at-a-glance hull view, which is all the browser has.
+  const resRow = (label, attr) => {
+    const base = TYPES[ship?.typeID]?.attrs?.[attr] ?? 1, cur = shipEngRes?.attrs?.get?.(attr);
+    return {...R(label, base, cur, F.res, attr), inv:true};
+  };
+  const shipEngRes = cs?.fittedShip ?? null;
   const attrs = {
+    ...(shipEngRes ? {resistances: [
+      resRow(t('Shield EM'), 'shieldEmDamageResonance'), resRow(t('Shield Thermal'), 'shieldThermalDamageResonance'),
+      resRow(t('Shield Kinetic'), 'shieldKineticDamageResonance'), resRow(t('Shield Explosive'), 'shieldExplosiveDamageResonance'),
+      resRow(t('Armor EM'), 'armorEmDamageResonance'), resRow(t('Armor Thermal'), 'armorThermalDamageResonance'),
+      resRow(t('Armor Kinetic'), 'armorKineticDamageResonance'), resRow(t('Armor Explosive'), 'armorExplosiveDamageResonance'),
+      resRow(t('Hull EM'), 'emDamageResonance'), resRow(t('Hull Thermal'), 'thermalDamageResonance'),
+      resRow(t('Hull Kinetic'), 'kineticDamageResonance'), resRow(t('Hull Explosive'), 'explosiveDamageResonance'),
+    ]} : {}),
     fitting: [
       R(t('CPU Output'), ship?.cpu, cs?.cpuTotal, F.tf, 'cpuOutput'),
       R(t('Powergrid Output'), ship?.pg, cs?.pgTotal, F.mw, 'powerOutput'),
@@ -583,7 +603,7 @@ export function ShipInfoSheet({ship, cs, onClose, embedded = false}) {
   };
   // The `attrs` keys are the section ORDER and the React keys; the heading is looked up separately so
   // the two cannot be confused, and so each heading is a literal the catalog audit can find.
-  const sectionLabel=k=>({fitting:t("Fitting"),capacitor:t("Capacitor"),targeting:t("Targeting"),
+  const sectionLabel=k=>({resistances:t("Resistances"),fitting:t("Fitting"),capacitor:t("Capacitor"),targeting:t("Targeting"),
     navigation:t("Navigation"),structure:t("Structure")}[k]??k);
   const twoCol = !!cs;
   const GRID = twoCol ? '1fr auto auto' : '1fr auto';

@@ -6282,6 +6282,17 @@ Agency 'Overclocker' SB7 Dose III
     [], null, {});
   const res = pol.fittedShip._retrace().attrs.explain('shieldEmDamageResonance');
   check('hull-prov', 'a cap that bit IS flagged', res?.capped ? 1 : 0, 1, 0);
+
+  // The ship sheet's resist rows: a Reactive Armor Hardener is applied by a custom handler, and its
+  // row must still be named (it read "Other" and flagged the list incomplete), stacking with the DC.
+  const rah = calcFitStats({ typeID: tid('Rupture'), name: 'Rupture' },
+    { high: [], mid: [], rigs: [], low: [
+      { id: 'l0', typeID: tid('Reactive Armor Hardener'), state: 'active' },
+      { id: 'l1', typeID: tid('Damage Control II'), state: 'active' }] }, [], null, {});
+  const th = rah.fittedShip._retrace().attrs.explain('armorThermalDamageResonance');
+  check('hull-prov', 'the RAH is named in the armor resist breakdown', (th?.rows ?? []).some(r => r.source?.name === 'Reactive Armor Hardener') ? 1 : 0, 1, 0);
+  check('hull-prov', 'and the list is complete', th?.covered ? 1 : 0, 1, 0);
+  check('hull-prov', 'and still multiplies out to the value', Math.abs(th.base * th.rows.reduce((p, r) => p * (r.mult ?? 1), 1) - th.final) < 1e-9 ? 1 : 0, 1, 0);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
