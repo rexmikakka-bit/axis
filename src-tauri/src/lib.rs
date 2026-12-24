@@ -1,3 +1,30 @@
+// The Default layout is drawn on a 1640 x 1136 workspace (PRESET_SIZE in src/desktop/layout.js), plus
+// the grid's 8 px margin; the app's header and status bar take another 76 px. A smaller window still
+// works, the layout is just squeezed to fit it.
+#[cfg(desktop)]
+const DEFAULT_LAYOUT_INNER: (f64, f64) = (1648.0, 1220.0);
+
+/// Open the main window big enough for the Default layout, as far as the screen allows: that size,
+/// shortened to the screen's height and centred, or maximised when the screen is too narrow for it.
+#[cfg(desktop)]
+fn fit_main_window(app: &tauri::App) -> tauri::Result<()> {
+  use tauri::{LogicalSize, Manager};
+  let Some(win) = app.get_webview_window("main") else { return Ok(()) };
+  let Some(monitor) = win.current_monitor()? else { return Ok(()) };
+  let scale = monitor.scale_factor();
+  let area = monitor.work_area().size.to_logical::<f64>(scale);
+  // The title bar and borders sit outside the inner size, so the screen holds less than its height.
+  let inner = win.inner_size()?.to_logical::<f64>(scale);
+  let outer = win.outer_size()?.to_logical::<f64>(scale);
+  let (frame_w, frame_h) = (outer.width - inner.width, outer.height - inner.height);
+  let (w, h) = DEFAULT_LAYOUT_INNER;
+  if w + frame_w > area.width {
+    return win.maximize();
+  }
+  win.set_size(LogicalSize::new(w, h.min(area.height - frame_h)))?;
+  win.center()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let mut builder = tauri::Builder::default();
@@ -32,6 +59,10 @@ pub fn run() {
         if let Err(e) = app.deep_link().register_all() {
           log::warn!("could not register the eveauth-visviva link handler: {e}");
         }
+      }
+      #[cfg(desktop)]
+      if let Err(e) = fit_main_window(app) {
+        log::warn!("could not size the main window: {e}");
       }
       if cfg!(debug_assertions) {
         app.handle().plugin(
