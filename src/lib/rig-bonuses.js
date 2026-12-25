@@ -45,6 +45,12 @@ export function rigBonuses(typeID) {
 const IMPLANT_CATEGORY = 20, CYBERNETICS = 3411;
 const DAMAGE_MOD_GROUPS = new Set(["Gyrostabilizer", "Heat Sink", "Magnetic Field Stabilizer", "Ballistic Control System",
                                    "Entropic Radiation Sink", "Drone Damage Modules", "Vorton Projector Upgrade"]);
+/** A passive damage module: the info tab adds what it is worth to the fit's DPS. */
+export function isDamageMod(typeID) {
+  const td = TYPES[typeID] ?? TYPES[String(typeID)];
+  return !!td && td.c === SHIP_MODULE_CATEGORY && DAMAGE_MOD_GROUPS.has(td.gn);
+}
+
 /** rigBonuses for a rig, the same shape for an implant or a damage module, null otherwise. */
 export function itemBonuses(typeID) {
   const td = TYPES[typeID] ?? TYPES[String(typeID)];

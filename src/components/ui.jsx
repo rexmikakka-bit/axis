@@ -38,7 +38,7 @@ import { useSwipeBack } from "../lib/use-swipe-back.js";
 import { t } from "../lib/i18n.js";
 import { parseItemLink, resolveItemLink } from "../lib/abyssal-paste.js";
 import { synchronizerBonuses } from "../lib/synchronizer.js";
-import { itemBonuses, rigLine } from "../lib/rig-bonuses.js";
+import { itemBonuses, rigLine, isDamageMod } from "../lib/rig-bonuses.js";
 let _typeDescsCache = null;
 function useTypeDescriptions() {
   const [descs, setDescs] = useState(null);
@@ -1398,8 +1398,12 @@ function SynchronizerBonuses({sync, attrs, eng}) {
 // lines a subsystem's Traits tab shows: the number, then what it applies to. Fitted, the number is the
 // skilled one, so a rigging skill's halved drawback reads 5% here and keeps its breakdown in the
 // attribute list below.
-function RigBonuses({rig, attrs, eng}) {
+function RigBonuses({rig, attrs, eng, typeID}) {
   const val = (k) => eng ? eng.get(k) : attrs[k];
+  // A fitted damage module also says what it adds to this fit's DPS (calc.js attachDpsWithout).
+  const d = isDamageMod(typeID) ? eng?._dpsWithout?.() : null;
+  const gain = d && d.with > 0 ? d.with - d.without : null;
+  const fmt = (n) => n >= 100 ? n.toFixed(0) : n.toFixed(1);
   const Group = ({label, rows, color}) => rows.length > 0 && (
     <div style={{marginBottom:8}}>
       <div style={{fontSize:10,fontWeight:700,color:C.textMute,textTransform:'uppercase',letterSpacing:.5,marginBottom:4}}>{label}</div>
@@ -1413,6 +1417,17 @@ function RigBonuses({rig, attrs, eng}) {
   );
   return (
     <div style={{marginBottom:12}}>
+      {gain != null && (
+        <div style={{marginBottom:8}}>
+          <div style={{fontSize:10,fontWeight:700,color:C.textMute,textTransform:'uppercase',letterSpacing:.5,marginBottom:4}}>{t("On this fit")}</div>
+          <div style={{display:'flex',gap:6,padding:'2px 0'}}>
+            <span style={{fontSize:12,fontWeight:700,color:C.rig,flexShrink:0,fontVariantNumeric:'tabular-nums'}}>
+              +{fmt(gain)}{d.without > 0 ? ` (+${(gain / d.without * 100).toFixed(1)}%)` : ''}
+            </span>
+            <span style={{fontSize:12,color:C.textMid}}>{t("Total DPS")}</span>
+          </div>
+        </div>
+      )}
       <Group label={t("Bonuses")} rows={rig.bonuses} color={C.rig}/>
       <Group label={t("Drawbacks")} rows={rig.drawbacks} color={C.danger}/>
     </div>
@@ -1622,7 +1637,7 @@ function ItemInfoPanel({typeID, item, mutaplasmid, overrides,baseOverrides, roll
         </div>
       )}
       {sync && <SynchronizerBonuses sync={sync} attrs={attrs} eng={eng}/>}
-      {rig && <RigBonuses rig={rig} attrs={attrs} eng={eng}/>}
+      {rig && <RigBonuses rig={rig} attrs={attrs} eng={eng} typeID={typeID}/>}
       {/* Base resistances — right under Required Skills, same slot on every item that has them,
           rather than wherever Shield happened to fall in the attribute section order. */}
       {resistLayers.length > 0 && (
