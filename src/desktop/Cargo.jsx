@@ -10,13 +10,16 @@ import { typeTarget } from "./inspect.js";
 import { variantMenuItems } from "./variant-menu.jsx";
 import { Empty, TYPE } from "./kit.jsx";
 import { useItemDrop, DropHint, useItems } from "./items-context.jsx";
+import { applyFitFromCargo, rackForType } from "../lib/fit-ops.js";
+import { abyssalGrade } from "../lib/eft-export.js";
+import { resourceColor } from "../components/ui.jsx";
 
 // The desktop Cargo window: the hold as an Item / Qty table (docs/desktop-handoff.md, "Cargo") with
 // the quantity typed straight into its cell. Items are added from the Browser ("+ Add" narrows it to cargo) and
 // stored in the same shape the phone's CargoScreen writes ({id, name, qty, vol, typeID}), so a hold
 // packed on either app reads the same on the other.
 
-export default function CargoPanel({ s, capacity }) {
+export default function CargoPanel({ s, capacity, ship, limits }) {
   // "+ Add" opens the Browser narrowed to what cargo takes; its double-click (or a drag) lands here.
   const itemOps = useItems();
   const insp = useInspect();
@@ -38,6 +41,13 @@ export default function CargoPanel({ s, capacity }) {
     if (same) return list.filter(x => x.id !== e.id).map(x => x === same ? { ...x, qty: (x.qty ?? 0) + (e.qty ?? 0) } : x);
     return list.map(x => x.id === e.id ? { id: x.id, name, qty: x.qty, vol: cargoUnitVolume({ name, typeID: v.typeID }), typeID: v.typeID } : x);
   });
+  // One module out of the hold into the first empty slot of its rack, under the module browser's
+  // rules (lib/fit-ops.js) — the cargo end of the Fitting window's "Move to cargo".
+  const fitOne = (e) => {
+    const r = applyFitFromCargo(s.slots, s.cargoItems ?? [], e.id, { ship, limits });
+    if (r.error) { itemOps.notify(r.error); return; }
+    s.setSlots(r.slots); s.setCargoItems(r.cargo);
+  };
   // As the phone's addItem: a second pick of the same item adds one to its stack.
   // m³ per stack rides in the row tooltip: the window is narrow by default and the name is what you read.
   const cols = "18px minmax(0,1fr) 52px 16px";
@@ -68,6 +78,7 @@ export default function CargoPanel({ s, capacity }) {
           // an item that has variants; a rolled abyssal stays what it is.
           const variants = tid && !e.mutaplasmid ? variantMenuItems(tid, { isCurrent: (v) => Number(v.typeID) === Number(tid), onPick: (v, name) => swapTo(e, v, name) }) : undefined;
           const rp = rs.rowProps(e.id, { target: tid ? typeTarget(tid) : undefined, onOpen: () => remove(e.id), items: [
+            tid && rackForType(tid) && { label: t("Fit to ship"), onSelect: () => fitOne(e) },
             { label: t("Show info"), disabled: !tid, onSelect: () => setInfo(tid) },
             variants && { label: t("Variations…"), onSelect: () => insp.inspect(typeTarget(tid), "variations"), submenu: variants },
             tid && { label: t("Show in market"), onSelect: () => itemOps.showInMarket(tid) },
@@ -78,8 +89,15 @@ export default function CargoPanel({ s, capacity }) {
           return (
             <div key={e.id} {...rp} title={`${e.name} · ${vol.toLocaleString(undefined, { maximumFractionDigits: 1 })} m³`} style={{ ...rp.style, display: "grid", gridTemplateColumns: cols, columnGap: 8, alignItems: "center", minHeight: 28, padding: "0 12px", borderBottom: `1px solid ${C.border}99` }}>
               <span>{tid && <img className="eve-icon" src={eveIcon(tid, 32)} width={18} height={18} alt="" onError={ev => { ev.target.style.visibility = "hidden"; }} />}</span>
-              <span title={e.name} style={{ fontSize: TYPE.label, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.name}</span>
-              <QtyInput qty={e.qty} onSet={(n) => setQty(e.id, n)} label={t("Quantity of {name}", { name: e.name })} />
+              <span title={e.name} style={{ fontSize: TYPE.label, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {/* The Fitting window's abyssal grade mark, so a rolled module reads the same in both. */}
+                {e.mutaplasmid != null && <span title={t("Abyssal (mutated) module")} style={{ color: resourceColor("pg"), marginRight: 6 }}>{abyssalGrade(e.mutaplasmid)}</span>}
+                {e.name}
+              </span>
+              {/* One abyssal entry is one item: no quantity to type. */}
+              {e.mutaplasmid != null
+                ? <span style={{ textAlign: "right", fontSize: TYPE.label, color: C.textMid, paddingRight: 6 }}>1</span>
+                : <QtyInput qty={e.qty} onSet={(n) => setQty(e.id, n)} label={t("Quantity of {name}", { name: e.name })} />}
 
               <button type="button" onClick={() => remove(e.id)} aria-label={t("Remove {name}", { name: e.name })} title={t("Remove")}
                 style={{ border: "none", background: "none", color: C.textMid, cursor: "pointer", fontSize: 14, padding: 0 }}>×</button>

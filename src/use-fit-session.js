@@ -14,6 +14,7 @@ import { buildExternalBursts, buildProjectedEffects } from "./lib/projection.js"
 import { resetScrollMemory } from "./lib/use-scroll-memory.js";
 import { LOCALE_KEY, LOCALES, applyLocale, loadLocale, t } from "./lib/i18n.js";
 import * as esi from "./lib/esi.js";
+import { withoutFit } from "./lib/fit-lineage.js";
 
 // The fit session: everything about the open fit and the app's preferences that is the SAME on the
 // phone and on the desktop — the fit library, the fit being edited, its pilot and the links and
@@ -461,7 +462,8 @@ export function useFitSession({ onFitOpened, notify } = {}) {
     const sibIdx=siblings.findIndex(f=>f.id===fit.id);
     const sibNext=sibIdx>=0?(siblings[sibIdx+1]??siblings[sibIdx-1]):null;
     setFitsDB(prev=>{
-      const next={...prev,[ship]:(prev[ship]||[]).filter(f=>f.id!==fit.id)};
+      // Its forks move up to its own parent (lib/fit-lineage.js), so a family never loses its middle.
+      const next={...prev,[ship]:withoutFit(prev[ship],fit)};
       if(!next[ship].length) delete next[ship];
       return next;
     });

@@ -186,7 +186,7 @@ export function FitTable({ api }) {
   const { hub, source, cols, setCols } = useContext(FitTableConfig);
     const { SECS, getDisplayRows, slots, setSlots, ship, cs, engineStatsBySlotID, validStatesFor,
             openMenu, openEmpty, openSubsystem, setRowState, startRowDrag, moveRowDrag, endRowDrag, dragUI, rowRefs,
-            removeMod, duplicateMod, duplicateRoom, updateMod, hardpointRoom, fillHardpoints,
+            removeMod, moveToCargo, duplicateMod, duplicateRoom, updateMod, hardpointRoom, fillHardpoints,
             undo, redo, undoDepth, redoDepth, grouped, setGrouped } = api;
   // An abyssal module's ISK cell: its Mutamarket asking price when it was fitted from a listing
   // (lib/abyssal-value.js, the valuation the Stats tab, the Price window and the snapshot card use).
@@ -281,6 +281,8 @@ export function FitTable({ api }) {
     // The selected modules, resolved to their rows (a grouped row carries its whole group).
     const selectedRows = () => SECS.flatMap(sec => getDisplayRows(sec.key).filter(r => r.type !== "empty" && sel.has(rowKey(sec.key, r.id))).map(r => ({ secKey: sec.key, row: r })));
     const removeSelected = () => { for (const { secKey, row } of selectedRows()) if (secKey !== "subsystems") removeMod(secKey, row.id, row.groupIds); setSel(new Set()); };
+    // One rack at a time through the same move, each reading the fit the previous one left.
+    const moveSelectedToCargo = () => { for (const { secKey, row } of selectedRows()) if (secKey !== "subsystems") moveToCargo(secKey, row.id, row.groupIds); setSel(new Set()); };
     const onKey = (e) => {
       if ((e.key === "Delete" || e.key === "Backspace") && sel.size) { e.preventDefault(); removeSelected(); }
       if (e.key === "Escape") setSel(new Set());
@@ -368,6 +370,10 @@ export function FitTable({ api }) {
         ...clipboardItems(secKey, row),
         src && duplicateRoom(secKey, src) > 0 && { label: t("Copy to an empty slot"), onSelect: () => duplicateMod(secKey, src, 1) },
         src && hardpointRoom(secKey, src) > 0 && { label: t("Fill hardpoints ({n})", { n: hardpointRoom(secKey, src) }), onSelect: () => fillHardpoints(secKey, src) },
+        // Remove, keeping the module: it and its loaded charges go to the cargo hold, roll and all.
+        moveToCargo && secKey !== "subsystems" && (many
+          ? { label: t("Move {n} selected to cargo", { n: selectedRows().length }), onSelect: moveSelectedToCargo }
+          : { label: row.count > 1 ? t("Move all {n} to cargo", { n: row.count }) : t("Move to cargo"), onSelect: () => moveToCargo(secKey, row.id, row.groupIds) }),
         many ? { label: t("Remove {n} selected", { n: selectedRows().length }), hint: "Del", danger: true, onSelect: removeSelected }
              : { label: row.count > 1 ? t("Remove all {n}", { n: row.count }) : t("Remove"), hint: row.count > 1 ? "Del" : t("double-click · Del"), danger: true, onSelect: () => removeMod(secKey, row.id, row.groupIds) },
         row.count > 1 && !many && { label: t("Remove one"), hint: t("double-click"), danger: true, onSelect: () => removeMod(secKey, row.id) },

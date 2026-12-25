@@ -378,10 +378,6 @@ function FitCard({ cardRef, fitName, shipName, shipTypeID, shipFaction, shipClas
   // Deepened and saturated on Owen's ask: the lighter pastel set, the armor green above all,
   // washed out against the panel.
   const layerColor = { shield: "#0a9fe0", armor: "#0b9b52", hull: "#6d7f99" };
-  // ModRow's default when a module carries no state, so the legend has to agree on it.
-  const statesUsed = new Set();
-  for (const rack of ["subsystems", "high", "mid", "low", "rigs"])
-    for (const m of (slots?.[rack] ?? [])) if (isReal(m)) statesUsed.add(m.state || "online");
   const activeDrones = (drones ?? []).filter((d) => d?.name);
   const activeFighters = (fighters ?? []).filter((f) => f?.name);
   const imp = shortenImplants(implants);
@@ -524,20 +520,8 @@ function FitCard({ cardRef, fitName, shipName, shipTypeID, shipFaction, shipClas
           )}
         </div>
 
-        {/* Only the states this fit actually uses. The legend was a fixed three, which both over- and
-            under-claimed: it advertised Overheated on fits with nothing overheated, and never listed
-            Offline at all — so a deliberately offline module showed a colour the key did not explain. */}
-        <div style={{ display: "flex", gap: 14, fontSize: 11, color: T.muted, fontWeight: 500, marginBottom: 14, flexWrap: "wrap" }}>
-          {/* The state key is separate from its label so the filter still matches what ModRow wrote
-              into statesUsed, whatever the language. */}
-          {[["active", t("Active"), T.good], ["overheated", t("Overheated"), T.overheat],
-            ["online", t("Online"), T.onl], ["offline", t("Offline"), T.dim]]
-            .filter(([st]) => statesUsed.has(st))
-            .map(([, l, c]) => (
-              <span key={l} style={{ display: "flex", alignItems: "center", gap: 5 }}><i style={{ width: 8, height: 8, borderRadius: 2, background: c }} />{l}</span>
-            ))}
-        </div>
-
+        {/* No module-state legend: Owen found the colours self-evident, and the key cost a row. */}
+        <div style={{ height: 14 }} />
         <div style={{ flex: 1 }}>
           {/* Subsystems FIRST, matching the Fit tab's own rack order (SECS in tabs.jsx). On a T3
               cruiser they are not accessories — they decide the slot layout, the bonuses and half
@@ -689,7 +673,12 @@ function FitCard({ cardRef, fitName, shipName, shipTypeID, shipFaction, shipClas
             <span style={{ fontWeight: 700, letterSpacing: ".04em", fontSize: 13, color: T.accent }}>AXIS</span>
             {/* Proportional figures: Saira's tabular "1" and "." are digit-width, which spaced
                 "1.28.11" out into "1 .28.1 1". */}
-            {version && <span style={{ fontSize: 11, color: T.dim }}>{version}</span>}
+            {/* The platform word is tracked out a little: at 11px Saira sets the narrow "i" of "iOS"
+                hard against the "O". */}
+            {version && (() => {
+              const [num, ...plat] = version.split(" ");
+              return <span style={{ fontSize: 11, color: T.dim }}>{num}{plat.length > 0 && <> <span style={{ letterSpacing: ".08em" }}>{plat.join(" ")}</span></>}</span>;
+            })()}
           </div>
         </div>
       </div>

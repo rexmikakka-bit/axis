@@ -212,7 +212,7 @@ function useWindowContents(s, isOpen, sheet, { adderRef, remoteAdd, cols, setCol
       );
       case "validation": return <ValidationPanel cs={cs} issues={issues} />;
       case "targeting": return <TargetingPanel s={s} cs={cs} />;
-      case "cargo": return <CargoPanel s={s} capacity={cs?.cargoCapacity ?? stats.snapshot?.cargoCapacity ?? 0} />;
+      case "cargo": return <CargoPanel s={s} ship={ship} limits={cs?.groupLimits} capacity={cs?.cargoCapacity ?? stats.snapshot?.cargoCapacity ?? 0} />;
       // Carriers keep the phone's screen for now: fighter squadrons need their tube and ability layout.
       // A hull with fighter tubes flies squadrons instead (the phone's rule: tubes, not bay size).
       case "drones": return shipFighter.tubes > 0 ? <FightersPanel s={s} stats={stats} shipFighter={shipFighter} /> : <DronesPanel s={s} stats={stats} />;

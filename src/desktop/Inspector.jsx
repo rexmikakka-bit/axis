@@ -7,7 +7,7 @@ import { metaOf, META_COLORS } from "../lib/meta.js";
 import { MUTA_BY_TYPE, moduleTakesCharges, computeDisplayRows, moduleByName, lookupShip } from "../lib/core.js";
 import { ShipInfoSheet } from "../components/FittingsScreen.jsx";
 import { fittedAbyssalIds, variationRoll } from "../lib/variation-items.js";
-import { applyModUpdate, applyRemove, applySubsystemSwap, variantSwapPatch } from "../lib/fit-ops.js";
+import { applyModUpdate, applyRemove, applyMoveToCargo, applySubsystemSwap, variantSwapPatch } from "../lib/fit-ops.js";
 import { peekViewMemory } from "../lib/use-view-memory.js";
 import { ModuleMenu, ModuleInfoTab, MutaplasmidEditor, ItemInfoPanel, TraitsPanel, hasTraits, InfoInWindow } from "../components/ui.jsx";
 import { buildBoosterFromName } from "../components/effects.jsx";
@@ -92,6 +92,7 @@ export function InspectorView({ s, ship, cs, target, tab, onTab, only, pinned = 
       return <ModuleMenu key={`${target.slot}:${cur}`} Frame={Bare} bare tab={cur} mod={item} groupCount={row?.count ?? 1} onClose={noop}
         onUpdateMod={u => updateMod(u)} onUpdateModLive={u => updateMod(u)} onReplaceMod={u => updateMod(u, { replace: true })}
         onRemove={() => s.setSlots(prev => applyRemove(prev, target.sec, target.slot, row?.groupIds))} onDuplicate={null} fillCount={0}
+        onMoveToCargo={() => { const r = applyMoveToCargo(s.slots, s.cargoItems, target.sec, row?.groupIds ?? [target.slot]); if (r) { s.setSlots(r.slots); s.setCargoItems(r.cargo); } }}
         resourceHeadroom={headroom} engineItem={cs?.fittedItems?.get(target.slot)} chargeStats={cs?.fittedChargeStats?.get(target.slot)}
         usedAbyssalIds={fittedAbyssalIds(s.slots, target.slot)} onShowInfo={showInfo} />;
     }

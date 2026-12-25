@@ -946,7 +946,10 @@ function parseEFT(text){
       // Resolve typeID + volume from TYPES (authoritative — charges.json lacks T2/faction ammo)
       const tid=tidByName(itemName);
       const vol=tid?(TYPES[tid]?.attrs?.volume??TYPES[tid]?.a?.['161']??0):0;
-      cargo.push({name:itemName,qty,typeID:tid,vol});
+      // A "[n]" marker on a cargo line is an abyssal module moved out of the fit (eft-export.js): one
+      // specific item, so a stack of one carrying its roll.
+      const _ab=modRef?abyssalByRef[modRef]:null;
+      cargo.push(_ab?{name:itemName,qty:1,typeID:tid,vol,mutaplasmid:_ab.mutaID,mutations:_ab.mutations}:{name:itemName,qty,typeID:tid,vol});
       continue;
     }
     const comma=line.indexOf(",");

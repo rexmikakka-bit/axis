@@ -9,9 +9,92 @@
 // `limits` is calcFitStats' `groupLimits`: the engine's maxGroupActive / maxGroupOnline /
 // maxGroupFitted per market group, with the Command Ship and Command Processor bonuses folded in.
 
-import { TYPES, tidByName, t3cSlotLayout } from '../calc.js';
-import { isGroupableModule, canLoadCharge } from './core.js';
+import { TYPES, tidByName, t3cSlotLayout, isT3Cruiser, usesTurretHardpoint, usesLauncherHardpoint } from '../calc.js';
+import { isGroupableModule, canLoadCharge, shipTraits, moduleByName, moduleTakesCharges, defaultChargeFor, isMicroJumpDrive, isAssaultDamageControl, cargoUnitVolume } from './core.js';
 import { fittedAbyssalIds, variationRoll } from './variation-items.js';
+import { t } from './i18n.js';
+
+// Named attr keys for canFitShipGroup/canFitShipType (TYPES[].a uses names, not numeric IDs)
+const CAN_FIT_GROUP_KEYS = ['canFitShipGroup01','canFitShipGroup02','canFitShipGroup03','canFitShipGroup04','canFitShipGroup05','canFitShipGroup06','canFitShipGroup07','canFitShipGroup08','canFitShipGroup09','canFitShipGroup10','canFitShipGroup11','canFitShipGroup12','canFitShipGroup13','canFitShipGroup14','canFitShipGroup15','canFitShipGroup16','canFitShipGroup17','canFitShipGroup18','canFitShipGroup19','canFitShipGroup20'];
+const CAN_FIT_TYPE_KEYS  = ['canFitShipType1','canFitShipType2','canFitShipType3','canFitShipType4','canFitShipType5','canFitShipType6','canFitShipType7','canFitShipType8','canFitShipType9','canFitShipType10','canFitShipType11','canFitShipType12'];
+// Hardpoint consumption, off CCP's turretFitted/launcherFitted markers — same predicates the
+// resource strip's dots use, so the gate and the readout can't disagree.
+export const isTurretWeapon    = tid => usesTurretHardpoint(TYPES[String(tid)]?.e);
+export const isMissileLauncher = tid => usesLauncherHardpoint(TYPES[String(tid)]?.e);
+
+// Returns null if module can fit the ship, or an error string if not.
+// `subsystems` is the fit's current T3C subsystem array (sub0=Core, sub1=Defensive, sub2=Offensive,
+// sub3=Propulsion) — irrelevant for any other hull, so callers not dealing with T3Cs can omit it.
+export function checkFitRestriction(modTypeID, ship, subsystems) {
+  if (!ship?.typeID || !modTypeID) return null;
+  const attrs = TYPES[String(modTypeID)]?.a ?? {};
+
+  // Rig size check: rig's rigSize must match the ship's rigSize
+  const modRigSize = attrs.rigSize;
+  if (modRigSize != null) {
+    const shipRigSize = TYPES[String(ship.typeID)]?.a?.rigSize ?? null;
+    if (shipRigSize != null && modRigSize !== shipRigSize) {
+      // CCP rig sizes, so they stay English like every other game term. When either side is a size
+      // we have no name for, one generic sentence replaces the four fallback permutations — the old
+      // template produced "Wrong-size rig cannot be fit to a this ship".
+      const SIZE_NAME = {1:'Small',2:'Medium',3:'Large',4:'Capital'};
+      const modSize = SIZE_NAME[modRigSize], shipSize = SIZE_NAME[shipRigSize];
+      return modSize && shipSize
+        ? t('{size} rig cannot be fit to a {shipSize} ship', {size: modSize, shipSize})
+        : t('Wrong-size rig for this ship');
+    }
+  }
+
+  // Structure modules must go on structures and ship modules on ships. eos enforces this as a
+  // separate rule from canFitShipType (Fit.canFit: `isinstance(self.ship, Citadel) is not
+  // item.isStandup`), because the two catch different mistakes — this one catches a whole wrong
+  // class of module, which an EFT/ESI import can introduce even though the module browser can't.
+  const shipIsStructure = (TYPES[String(ship.typeID)]?.c ?? TYPES[String(ship.typeID)]?.category) === 65;
+  const modIsStandup    = (TYPES[String(modTypeID)]?.c ?? TYPES[String(modTypeID)]?.category) === 66;
+  if (shipIsStructure !== modIsStandup) {
+    return shipIsStructure
+      // "Standup" is CCP's own prefix on every structure module name, so it stays as it is.
+      ? t('Only Standup (structure) modules can be fit to a structure')
+      : t('Standup (structure) modules cannot be fit to a ship');
+  }
+
+  // canFitShipGroupN / canFitShipTypeN / fitsToShipType — an explicit CCP whitelist of hulls.
+  // This applies to structures exactly as it does to ships (eos runs the same check for both).
+  // Do NOT be tempted to skip it for structures because a list "looks incomplete": Standup Market
+  // Hub I legitimately omits Astrahus/Raitaru/Athanor because a market genuinely requires a
+  // medium-or-larger structure, and Standup Metenox Moon Drill lists exactly one hull (81826, the
+  // Metenox itself). Skipping the check let both fit anywhere.
+  const allowedGroups = CAN_FIT_GROUP_KEYS.map(k => attrs[k]).filter(v => v != null);
+  const allowedTypes  = CAN_FIT_TYPE_KEYS.map(k => attrs[k]).filter(v => v != null);
+  if (attrs.fitsToShipType != null) allowedTypes.push(attrs.fitsToShipType); // T3 subsystems
+
+  // T3 Strategic Cruisers only: a Covert Ops Cloaking Device or Covert Cynosural Field Generator
+  // additionally needs the ship's Defensive subsystem to be its "Covert Reconfiguration" variant.
+  // CCP's canFitShipGroup on these modules whitelists the whole Strategic Cruiser GROUP (963)
+  // unconditionally — any T3C passes the check below regardless of subsystem — but the real client
+  // gates it further, and there is no dogma attribute encoding that; the only place it shows up in
+  // CCP's data is the subsystem's own role-bonus text. Confirmed present on exactly the four
+  // "<Hull> Defensive - Covert Reconfiguration" subsystems (Legion/Tengu/Proteus/Loki) and no other
+  // Defensive variant, so matched by TEXT rather than a hand-listed subsystem table — a future T3C
+  // hull's Covert Reconfiguration subsystem is covered automatically.
+  if (isT3Cruiser(ship?.name) && allowedGroups.includes(963)) {
+    const modGN = TYPES[String(modTypeID)]?.gn ?? TYPES[String(modTypeID)]?.groupName;
+    if (modGN === 'Cloaking Device' || modGN === 'Cynosural Field Generator') {
+      const defSub = subsystems?.[1];
+      const grantsCovert = defSub?.typeID != null &&
+        (shipTraits[String(defSub.typeID)]?.role?.bonuses ?? []).some(b => /Covert Ops Cloaking Device/i.test(b.text ?? ''));
+      if (!grantsCovert) return t('Needs the Covert Reconfiguration Defensive subsystem');
+    }
+  }
+
+  if (!allowedGroups.length && !allowedTypes.length) return null;
+  const shipGroupID = TYPES[String(ship.typeID)]?.g ?? null;
+  if (allowedGroups.includes(shipGroupID) || allowedTypes.includes(ship.typeID)) return null;
+  // `hullClass` and `name` are CCP names and stay English; only the frame around them is translated.
+  return ship.hullClass || ship.name
+    ? t('Cannot be fit to {ship}', {ship: ship.hullClass || ship.name})
+    : t('Cannot be fit to this ship');
+}
 
 // "[Empty <rack> Slot]" is a STORED sentinel, not display text: lib/core.js builds the same string
 // and calc.js, esi-fits.js and the regression suite compare against it. It stays English.
@@ -90,6 +173,144 @@ export const groupFittedRoom = (slots, limits, typeID, exceptId) => {
   }
   return Math.max(0, cap - n);
 };
+
+// `gn` is a CCP market group name and stays English. Its absence gets its own key pair rather than
+// substituting the word "module" into the group slot, which read as "one module module".
+export const groupFittedError = typeID => {
+  const gn = TYPES[typeID]?.gn, cap = TYPES[typeID]?.a?.maxGroupFitted || 1;
+  return gn
+    ? t({one:"Only one {group} module can be fitted",other:"Only {n} {group} modules can be fitted"},{n:cap,group:gn})
+    : t({one:"Only one module of this group can be fitted",other:"Only {n} modules of this group can be fitted"},{n:cap});
+};
+
+/**
+ * Why `typeID` cannot go into slot `slotId` of `secKey` on this fit, or null if it can: the hull's
+ * restrictions, the group's fitted ceiling and the hardpoints. The module browser and fitting out
+ * of cargo both ask this, so the two can never disagree about what fits.
+ */
+export function fitPlacementError(slots, ship, limits, secKey, typeID, slotId) {
+  if (!ship || !typeID) return null;
+  const restricted = checkFitRestriction(typeID, ship, slots.subsystems);
+  if (restricted) return restricted;
+  if (groupFittedRoom(slots, limits, typeID, slotId) < 1) return groupFittedError(typeID);
+  if (secKey === 'high' && isTurretWeapon(typeID)) {
+    const used = (slots.high ?? []).filter(s => s.typeID && isTurretWeapon(s.typeID)).length;
+    if (used >= (ship.turrets ?? 0)) return t('No turret hardpoints available');
+  }
+  if (secKey === 'high' && isMissileLauncher(typeID)) {
+    const used = (slots.high ?? []).filter(s => s.typeID && isMissileLauncher(s.typeID)).length;
+    if (used >= (ship.launchers ?? 0)) return t('No launcher hardpoints available');
+  }
+  return null;
+}
+
+/**
+ * What a slot holds once `modData` ({name, typeID, mutaplasmid?, mutations?, abyssalItemId?}) is
+ * fitted to it: its row type, its starting state and any charge it arrives with. Merged over the
+ * empty slot, so the slot keeps its id.
+ */
+export function fittedModulePatch(modData, secKey) {
+  const modInfo=moduleByName(modData.name);
+  const takesCharges=moduleTakesCharges(modData.typeID,modData.name);
+  const hasIntrinsicDmg=!!(modInfo?.emDmg||modInfo?.thDmg||modInfo?.kinDmg||modInfo?.expDmg);
+  const isWeaponMod=(modInfo?.dmgMult!=null&&modInfo?.rof!=null)||hasIntrinsicDmg||
+    (takesCharges&&/Launcher|Turret|Weapon/i.test(TYPES[modData.typeID]?.gn??TYPES[modData.typeID]?.groupName??''));
+  const isCapBooster=modInfo?.groupName==="Capacitor Booster";
+  const isRigMod=secKey==="rigs";
+  const modType=isCapBooster?"capbooster":isWeaponMod?"weapon":isRigMod?"rig":"passive";
+  // Modules that cycle (weapons, active hardeners, repairers, prop mods, etc.) default to active
+  const hasCycle=!!(modInfo?.duration&&modInfo.duration>0)||(modInfo?.capUse!=null&&modInfo.capUse>0);
+  const defaultState=isRigMod?"online":(isMicroJumpDrive(modData.typeID)||isAssaultDamageControl(modData.typeID))?"online":(isWeaponMod||isCapBooster||hasCycle)?"active":"online";
+  // Ancillary boosters/repairers arrive pre-loaded — see defaultChargeFor. Anything else
+  // starts empty, as before. duplicateMod sets preserveCharge to carry the SOURCE module's own
+  // state/charge forward instead — matching Fill Hardpoints, which clones the slot wholesale — so
+  // a duplicated overheated, loaded cap booster arrives identical to the one it was copied from.
+  const preload=modData.preserveCharge?null:defaultChargeFor(modData.typeID);
+  const state=modData.preserveCharge?modData.state:defaultState;
+  const ammo=modData.preserveCharge?modData.ammo:preload?.name;
+  const charges=modData.preserveCharge?modData.charges:preload?.qty;
+  const maxCharges=modData.preserveCharge?modData.maxCharges:preload?.qty;
+  return {name:modData.name,icon:null,typeID:modData.typeID,type:modType,state,ammo,charges,maxCharges,optimal:modInfo?.optimal??undefined,falloff:modInfo?.falloff??undefined,tracking:modInfo?.tracking??undefined,mutaplasmid:modData.mutaplasmid??undefined,mutations:modData.mutations??undefined,abyssalItemId:modData.abyssalItemId??undefined};
+}
+
+// ── Moving modules between the fit and the cargo hold ───────────────────────────────────────────
+// A cargo entry is {id, name, qty, vol, typeID}, the shape both cargo screens write. A module moved
+// into cargo keeps its roll ({mutaplasmid, mutations, abyssalItemId}) on the entry, so an abyssal
+// module comes back out as the same item it went in as. An abyssal entry is always its own stack of
+// one: two rolls are two different items, and merging them would lose one.
+
+/** The rack a module type fits in, from its dogma slot effects; null for anything not fittable from cargo. */
+export function rackForType(typeID) {
+  const td = TYPES[String(typeID)];
+  if (!td || (td.c ?? td.category) === 32) return null;   // a T3 subsystem swaps, it never empties
+  const e = td.e ?? [];
+  if (e.includes(2663)) return 'rigs';
+  if (e.includes(6306)) return 'services';
+  if (e.includes(12)) return 'high';
+  if (e.includes(13)) return 'mid';
+  if (e.includes(11)) return 'low';
+  return null;
+}
+
+const isAbyssalEntry = (e) => e?.mutaplasmid != null;
+
+// Cargo ids were Date.now() at the moment of the add, which two entries made in one move would share.
+const nextCargoId = (list) => Math.max(Date.now(), ...list.map(e => (typeof e.id === 'number' ? e.id + 1 : 0)));
+
+/** `cargo` with `entry` added: merged into a plain stack of the same type, or a stack of its own. */
+export function addToCargo(cargo, entry) {
+  const list = cargo ?? [];
+  const tid = entry.typeID ?? tidByName(entry.name);
+  if (!isAbyssalEntry(entry)) {
+    const same = list.find(e => !isAbyssalEntry(e) && (e.typeID != null && tid != null ? Number(e.typeID) === Number(tid) : e.name === entry.name));
+    if (same) return list.map(e => e === same ? { ...e, qty: (e.qty ?? 0) + (entry.qty ?? 1) } : e);
+  }
+  const vol = cargoUnitVolume({ name: entry.name, typeID: tid, vol: entry.vol });
+  return [...list, { ...entry, id: nextCargoId(list), qty: isAbyssalEntry(entry) ? 1 : (entry.qty ?? 1), vol, typeID: tid ?? undefined }];
+}
+
+/**
+ * The fit and the hold after the modules `ids` of `secKey` move into cargo, or null if none can.
+ * Their loaded charges go with them, as unfitting a module does in game. Subsystems never move.
+ */
+export function applyMoveToCargo(slots, cargo, secKey, ids) {
+  if (secKey === 'subsystems') return null;
+  const want = new Set(ids);
+  const moving = (slots[secKey] ?? []).filter(m => want.has(m.id) && m.typeID && m.type !== 'empty');
+  if (!moving.length) return null;
+  let next = cargo ?? [];
+  for (const m of moving) {
+    const roll = m.mutaplasmid != null ? { mutaplasmid: m.mutaplasmid, mutations: { ...(m.mutations ?? {}) }, abyssalItemId: m.abyssalItemId } : {};
+    next = addToCargo(next, { name: m.name, typeID: m.typeID, qty: 1, ...roll });
+    const ammo = (m.ammo ?? '').replace(/\s*\(\d+\)$/, '');
+    if (ammo && m.charges > 0) next = addToCargo(next, { name: ammo, typeID: tidByName(ammo) ?? undefined, qty: m.charges });
+  }
+  return { slots: applyRemove(slots, secKey, moving[0].id, moving.map(m => m.id)), cargo: next };
+}
+
+/**
+ * The fit and the hold after one module from cargo entry `cargoId` is fitted into the first empty
+ * slot of its rack, or {error} saying why it can't be: no free slot, or a rule the module browser
+ * would refuse it on (fitPlacementError).
+ */
+export function applyFitFromCargo(slots, cargo, cargoId, { ship, limits } = {}) {
+  const entry = (cargo ?? []).find(e => e.id === cargoId);
+  const typeID = entry ? (entry.typeID ?? tidByName(entry.name)) : null;
+  const secKey = typeID != null ? rackForType(typeID) : null;
+  if (!secKey) return { error: t('That item is not a module') };
+  const empty = (slots[secKey] ?? []).find(s => s.type === 'empty');
+  if (!empty) return { error: t('No available slots') };
+  const why = fitPlacementError(slots, ship, limits, secKey, typeID, empty.id);
+  if (why) return { error: why };
+  const patch = fittedModulePatch({ name: entry.name, typeID, mutaplasmid: entry.mutaplasmid, mutations: entry.mutations, abyssalItemId: entry.abyssalItemId }, secKey);
+  const placed = { ...slots, [secKey]: slots[secKey].map(m => m.id === empty.id ? { ...m, ...patch } : m) };
+  const left = (entry.qty ?? 1) - 1;
+  return {
+    slots: enforceGroupLimit(placed, limits, empty.id),
+    cargo: left > 0 ? cargo.map(e => e.id === cargoId ? { ...e, qty: left } : e) : cargo.filter(e => e.id !== cargoId),
+    secKey, slotId: empty.id,
+  };
+}
 
 /**
  * `slots` with the module `modId` in `secKey` merged with `updated`.

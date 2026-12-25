@@ -55,6 +55,17 @@ const TARGET_LABEL = {
   shieldKineticDamageResonance: () => t("Shield kinetic resistance"), shieldExplosiveDamageResonance: () => t("Shield explosive resistance"),
   armorEmDamageResonance: () => t("Armor EM resistance"), armorThermalDamageResonance: () => t("Armor thermal resistance"),
   armorKineticDamageResonance: () => t("Armor kinetic resistance"), armorExplosiveDamageResonance: () => t("Armor explosive resistance"),
+  // The rest are reached by ordinary rigs (lib/rig-bonuses.js), not by any Synchronizer.
+  power: () => t("Powergrid need"), cpu: () => t("CPU need"), agility: () => t("Inertia modifier"),
+  shieldRechargeRate: () => t("Shield recharge time"), scanResolution: () => t("Scan resolution"),
+  maxLockedTargets: () => t("Max locked targets"), aoeCloudSize: () => t("Explosion radius"),
+  aoeVelocity: () => t("Explosion velocity"), explosionDelay: () => t("Missile flight time"),
+  speed: () => t("Weapon cycle time"), capacity: () => t("Cargo capacity"), powerOutput: () => t("Powergrid output"),
+  shieldBonus: () => t("Shield boost amount"), structureDamageAmount: () => t("Hull repair amount"),
+  miningAmount: () => t("Mining yield"), baseSensorStrength: () => t("Probe strength"), mass: () => t("Mass"),
+  warpCapacitorNeed: () => t("Warp capacitor need"), accessDifficultyBonus: () => t("Access chance"),
+  virusCoherence: () => t("Virus coherence"), cloakingTargetingDelay: () => t("Targeting delay after decloaking"),
+  maxGroupActive: () => t("Command bursts"), maxGroupOnline: () => t("Command bursts"),
 };
 // What a bonus applies to, by the group or skill its modifier names. Anything missing falls back to
 // the group's or skill's own name; the hull itself needs none.
@@ -70,7 +81,9 @@ const groupName = (g) => {
   if (!groupNames) { groupNames = new Map(); for (const ty of Object.values(TYPES)) if (ty?.g != null && ty.gn && !groupNames.has(ty.g)) groupNames.set(ty.g, ty.gn); }
   return groupNames.get(Number(g)) ?? null;
 };
-function scopeOf(m) {
+// What a modified attribute is called on the page, for lib/rig-bonuses.js too.
+export const targetLabel = (name) => TARGET_LABEL[name]?.() ?? camel(name);
+export function scopeOf(m) {
   if (m.groupID != null) return GROUP_SCOPE[m.groupID]?.() ?? groupName(m.groupID);
   if (m.skillTypeID != null) return SKILL_SCOPE[m.skillTypeID]?.() ?? TYPES[m.skillTypeID]?.n ?? null;
   return null;

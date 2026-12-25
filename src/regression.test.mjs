@@ -6282,6 +6282,17 @@ Agency 'Overclocker' SB7 Dose III
     [], null, {});
   const res = pol.fittedShip._retrace().attrs.explain('shieldEmDamageResonance');
   check('hull-prov', 'a cap that bit IS flagged', res?.capped ? 1 : 0, 1, 0);
+
+  // The ship sheet's resist rows: a Reactive Armor Hardener is applied by a custom handler, and its
+  // row must still be named (it read "Other" and flagged the list incomplete), stacking with the DC.
+  const rah = calcFitStats({ typeID: tid('Rupture'), name: 'Rupture' },
+    { high: [], mid: [], rigs: [], low: [
+      { id: 'l0', typeID: tid('Reactive Armor Hardener'), state: 'active' },
+      { id: 'l1', typeID: tid('Damage Control II'), state: 'active' }] }, [], null, {});
+  const th = rah.fittedShip._retrace().attrs.explain('armorThermalDamageResonance');
+  check('hull-prov', 'the RAH is named in the armor resist breakdown', (th?.rows ?? []).some(r => r.source?.name === 'Reactive Armor Hardener') ? 1 : 0, 1, 0);
+  check('hull-prov', 'and the list is complete', th?.covered ? 1 : 0, 1, 0);
+  check('hull-prov', 'and still multiplies out to the value', Math.abs(th.base * th.rows.reduce((p, r) => p * (r.mult ?? 1), 1) - th.final) < 1e-9 ? 1 : 0, 1, 0);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -9323,6 +9334,19 @@ Nanofiber Internal Structure II
   check('sync', 'Xyston AR-1020: armor rig drawback -20%', (() => {
     const f = new Fit(tid('Omen')); const r = f.addModule(tid('Medium Trimark Armor Pump I'), 'online'); f.addImplant(tid(AR)); f.calculate(); return r.get('drawback') / A('Medium Trimark Armor Pump I', 'drawback'); })(), 0.8, 1e-9);
 
+  // Every other rig's Info page says what it does in words (lib/rig-bonuses.js), read from its effects.
+  const { rigBonuses, rigLine } = await import('./lib/rig-bonuses.js');
+  const rigText = (n) => { const r = rigBonuses(tid(n)); const s = (rows) => rows.map(x => `${rigLine(x, A(n, x.attr))} ${x.label}`).join(', ');
+    return `${s(r.bonuses)} / ${s(r.drawbacks)}`; };
+  check('rigtext', 'Locus Coordinator: range bonus, powergrid drawback, both scoped', rigText('Medium Hybrid Locus Coordinator II'), '+20% Optimal range (hybrid turrets) / +10% Powergrid need (hybrid turrets)');
+  check('rigtext', 'resistance rig: the one resonance it carries, as a resistance gained', rigText('Medium Thermal Armor Reinforcer II'), '+35% Armor thermal resistance / +10% Inertia modifier');
+  check('rigtext', 'a drawback can be a negative number', rigText('Small Polycarbon Engine Housing I'), '−9.1% Inertia modifier, +5.5% Velocity / −10% Armor HP');
+  check('rigtext', 'no named drawback: the harmful change is the drawback', rigText('Medium Processor Overclocking Unit I'), '+7.1% CPU output / +5% Shield recharge time');
+  check('rigtext', 'a named drawback wins over direction (longer propmod cycle is the bonus)', rigText('Large Engine Thermal Shielding I'), '+20% Cycle time (Propulsion Module) / −10% Armor HP');
+  check('rigtext', 'an add prints an amount, metres as km', rigText('Medium Drone Control Range Augmentor I'), '+15 km Drone control range / −10% CPU output');
+  check('rigtext', 'Higgs Anchor: the assignment is left out', rigText('Small Higgs Anchor I'), '−75% Velocity, −55% Inertia modifier, +100% Mass / −10% Warp speed');
+  check('rigtext', 'Synchronizers, structure rigs and modules have none', [rigBonuses(tid('Medium Caldari Navy Synchronizer')), rigBonuses(tid('Standup M-Set Structure Target Multiplexing I')), rigBonuses(tid('Gyrostabilizer II'))].every(x => x === null) ? 1 : 0, 1, 0);
+
   const rigNode = REAL_MODULE_BROWSER.rigs.find(n => n.id === 3874);
   check('sync', 'browser: three sizes under Rigs', (rigNode?.children ?? []).map(c => c.mods.length).join('/'), '11/11/9');
   check('sync', 'calibration 250 on every size', [...new Set(rigNode.children.flatMap(c => c.mods.map(m => m.calib)))].join(','), '250');
@@ -9916,6 +9940,181 @@ Nanofiber Internal Structure II
   check('probe', 'one High-grade Ascendancy Alpha amplifies itself', lone('High-grade Ascendancy Alpha')?.get('warpSpeedMultiplier'), 5.0575, 1e-6);
   // Weapon rounds keep calc.js's chain alone (chargeChainInCalc) — pinned by the [twoskill] bomb
   // volleys and the [ceno] breacher DPS, which read 1.25x when the engine also boosted them.
+}
+
+// FIT COMPARE — lib/fit-compare.js: two saved fits, as the compare sheet shows them. A gyro swapped
+//      for a web must show DPS falling (red for the second fit) and speed unchanged, an ammo swap must
+//      read as one "~" line rather than a removal and an addition, and two unrelated fits must not
+//      open every section at once.
+{
+  console.log('\nFIT COMPARE');
+  const FC = await import('./lib/fit-compare.js');
+  const ship = lookupShip('Rupture');
+  const mk = (eft) => { const p = parseEFT(eft); return { slots: buildSlotsFromEFT(ship, p.mods, p.subsystems), drones: [], implants: [], boosters: [] }; };
+  const A = mk('[Rupture, a]\nGyrostabilizer II\n\n\n200mm AutoCannon II, Republic Fleet EMP S\n200mm AutoCannon II, Republic Fleet EMP S');
+  const B = mk('[Rupture, b]\n\nStasis Webifier II\n\n200mm AutoCannon II, Republic Fleet EMP S\n200mm AutoCannon II, Republic Fleet Phased Plasma S');
+  const csA = FC.savedFitStats('Rupture', A, undefined), csB = FC.savedFitStats('Rupture', B, undefined);
+  const st = FC.statSections(csA, csB);
+  const row = (k) => st.sections.flatMap(s => s.rows).find(r => r.key === k);
+  check('fcompare', 'DPS differs, and the first fit is better', row('dps')?.better, 'a');
+  check('fcompare', 'the DPS row carries both real values', Math.abs(row('dps').a - csA.totalDps.total) < 1e-9 ? 1 : 0, 1, 0);
+  check('fcompare', 'an unchanged stat is left out', row('align') ? 1 : 0, 0, 0);
+  check('fcompare', 'and counted as unchanged', st.unchanged > 20 ? 1 : 0, 1, 0);
+  check('fcompare', 'a small diff keeps every section open', st.sections.every(s => s.open) ? 1 : 0, 1, 0);
+  const ld = FC.loadoutDiff(A, B);
+  const highs = ld.groups.find(g => g.key === 'high')?.lines ?? [];
+  check('fcompare', 'an ammo swap is one ~ line', highs.map(l => `${l.kind}${l.n}`).join(','), '~1');
+  check('fcompare', 'naming both charges', `${highs[0]?.from?.ammo} > ${highs[0]?.to?.ammo}`, 'Republic Fleet EMP S > Republic Fleet Phased Plasma S');
+  check('fcompare', 'a swapped low is a removal', (ld.groups.find(g => g.key === 'low')?.lines ?? []).map(l => `${l.kind}${l.name}`).join(','), '-Gyrostabilizer II');
+  check('fcompare', 'a rolled module differs from a plain one of the same name',
+    FC.listDiff([{ name: 'X', variant: '' , label: {} }], [{ name: 'X', variant: 'roll', label: { rolled: true } }]).map(l => l.kind).join(), '~');
+  // Unrelated fits: lots of rows, so only the headline starts open.
+  const C2 = mk('[Rupture, armor]\n1600mm Steel Plates II\nEnergized Adaptive Nano Membrane II\nDamage Control II\n\n10MN Afterburner II\n\n425mm AutoCannon II, Barrage M');
+  const busy = FC.statSections(csA, FC.savedFitStats('Rupture', C2, undefined));
+  check('fcompare', 'a busy compare opens only the headline', busy.changed > FC.HEADLINE_LIMIT && busy.sections.filter(s => s.open).map(s => s.key).join() === 'headline' ? 1 : 0, 1, 0);
+  check('fcompare', 'cap: stable beats running dry', FC.capScore({ capStable: true, capLevel: 0.2 }) > FC.capScore({ capStable: false, capTime: 3000 }) ? 1 : 0, 1, 0);
+}
+
+// CARGO MOVES — lib/fit-ops.js: a module out of the fit into the hold and back, for both apps.
+//      The module keeps its roll; its charges come with it; fitting it back obeys the module
+//      browser's rules (fitPlacementError) and refuses with "No available slots" when the rack is full.
+{
+  console.log('\nCARGO MOVES');
+  const FO = await import('./lib/fit-ops.js');
+  const { fitToEFT } = await import('./lib/eft-export.js');
+  const tidByName = typeIDByName;
+  const ship = lookupShip('Rupture');   // 5 high slots, 4 turret hardpoints
+  const p = parseEFT('[Rupture, cargo]\nGyrostabilizer II\n\nStasis Webifier II\n\n200mm AutoCannon II, Republic Fleet EMP S\n200mm AutoCannon II, Republic Fleet EMP S\n200mm AutoCannon II, Republic Fleet EMP S');
+  const slots0 = buildSlotsFromEFT(ship, p.mods, p.subsystems);
+  slots0.low[0] = { ...slots0.low[0], mutaplasmid: 49731, mutations: { damageMultiplier: 1.123, speedMultiplier: 0.9 }, abyssalItemId: 777 };
+  const limits = calcFitStats(ship, slots0).groupLimits;
+  const guns = slots0.high.filter(s => s.typeID).map(s => s.id);
+  const perGun = slots0.high[0].charges;
+
+  const m1 = FO.applyMoveToCargo(slots0, [], 'high', guns);
+  check('cmove', 'a grouped rack moves whole', m1.slots.high.filter(s => s.typeID).length, 0, 0);
+  check('cmove', 'as one stack of three', m1.cargo.find(e => /AutoCannon/.test(e.name))?.qty, 3, 0);
+  check('cmove', 'its loaded rounds come with it', m1.cargo.find(e => e.name === 'Republic Fleet EMP S')?.qty, 3 * perGun, 0);
+
+  // A plain Gyrostabilizer II already in the hold must not swallow the rolled one.
+  const plain = FO.addToCargo(m1.cargo, { name: 'Gyrostabilizer II', typeID: slots0.low[0].typeID, qty: 2 });
+  const m2 = FO.applyMoveToCargo(m1.slots, plain, 'low', [slots0.low[0].id]);
+  const gyros = m2.cargo.filter(e => e.name === 'Gyrostabilizer II');
+  check('cmove', 'the abyssal is its own stack beside a plain one', gyros.length, 2, 0);
+  const ab = gyros.find(e => e.mutaplasmid != null);
+  check('cmove', 'and keeps its roll', ab?.mutations?.damageMultiplier, 1.123, 0);
+  check('cmove', 'and its item id', ab?.abyssalItemId, 777, 0);
+  check('cmove', 'and is never merged into', FO.addToCargo(m2.cargo, { name: 'Gyrostabilizer II', typeID: ab.typeID, qty: 1 }).find(e => e.id === ab.id)?.qty, 1, 0);
+  check('cmove', 'cargo ids stay unique', new Set(m2.cargo.map(e => e.id)).size, m2.cargo.length, 0);
+
+  const back = FO.applyFitFromCargo(m2.slots, m2.cargo, ab.id, { ship, limits });
+  const fitted = back.slots.low.find(s => s.id === back.slotId);
+  check('cmove', 'fitting it back restores the roll', fitted?.mutations?.speedMultiplier, 0.9, 0);
+  check('cmove', 'and the item id', fitted?.abyssalItemId, 777, 0);
+  check('cmove', 'and takes it out of the hold', back.cargo.some(e => e.id === ab.id) ? 1 : 0, 0, 0);
+
+  // One per call, from the front of the stack, until the hardpoints run out — with a high slot still free.
+  let st = back, fittedGuns = 0, refusal = null;
+  const gunId = st.cargo.find(e => /AutoCannon/.test(e.name)).id;
+  st = { ...st, cargo: st.cargo.map(e => e.id === gunId ? { ...e, qty: 5 } : e) };
+  for (let i = 0; i < 5; i++) {
+    const r = FO.applyFitFromCargo(st.slots, st.cargo, gunId, { ship, limits });
+    if (r.error) { refusal = r.error; break; }
+    st = r; fittedGuns++;
+  }
+  check('cmove', 'four guns fit, one per move', fittedGuns, 4, 0);
+  check('cmove', 'with a high slot still free', st.slots.high.filter(s => s.type === 'empty').length, 1, 0);
+  check('cmove', 'the fourth is refused for hardpoints, not slots', refusal, 'No turret hardpoints available');
+  check('cmove', 'and stays in the hold', st.cargo.find(e => e.id === gunId)?.qty, 1, 0);
+  // A full rack refuses with the message Owen asked for.
+  const full = { ...st.slots, mid: st.slots.mid.map(m => m.type === 'empty' ? { ...m, ...FO.fittedModulePatch({ name: 'Stasis Webifier II', typeID: tidByName('Stasis Webifier II') }, 'mid'), type: 'passive' } : m) };
+  const web = FO.addToCargo([], { name: 'Stasis Webifier II', typeID: tidByName('Stasis Webifier II'), qty: 1 });
+  check('cmove', 'a full rack: "No available slots"', FO.applyFitFromCargo(full, web, web[0].id, { ship, limits }).error, 'No available slots');
+  check('cmove', 'a charge is not fittable', FO.rackForType(tidByName('Republic Fleet EMP S')) === null ? 1 : 0, 1, 0);
+  check('cmove', 'nor a subsystem', FO.rackForType(tidByName('Loki Core - Augmented Nuclear Reactor')) === null ? 1 : 0, 1, 0);
+  check('cmove', 'but a rig is, into the rigs', FO.rackForType(tidByName('Small Gravity Capacitor Upgrade I')), 'rigs');
+  check('cmove', 'a subsystem never moves', FO.applyMoveToCargo({ subsystems: [{ id: 'sub0', typeID: 1, name: 'x' }] }, [], 'subsystems', ['sub0']) === null ? 1 : 0, 1, 0);
+
+  // EFT: the rolled module in cargo comes back from a paste as the same item.
+  const eft = fitToEFT({ ship: 'Rupture', name: 'cargo', slots: m2.slots, cargo: m2.cargo });
+  const rp = parseEFT(eft);
+  const rAb = rp.cargo.find(e => e.mutaplasmid != null);
+  check('cmove', 'EFT round trip keeps the cargo roll', rAb?.mutations?.damageMultiplier, 1.123, 1e-9);
+  check('cmove', 'and leaves the plain stack plain', rp.cargo.find(e => e.name === 'Gyrostabilizer II' && e.mutaplasmid == null)?.qty, 2, 0);
+}
+
+// FIT LINEAGE — lib/fit-lineage.js: a fork remembers its parent by uid, so the hull's list can nest
+//      families and the open fit can name where it came from. The link has to survive renames,
+//      backup merges (which reallocate every id and suffix clashing names) and deletes mid-family.
+{
+  console.log('\nFIT LINEAGE');
+  const L = await import('./lib/fit-lineage.js');
+  const { mergeFitsDB } = await import('./lib/backup-io.js');
+  const base = { id: 1, name: 'PvP', slots: { high: [{ id: 'h0', name: 'Gun' }] } };   // saved before lineage: no uid
+  let db = { Rupture: [base, { id: 2, name: 'Other' }] };
+  const a = L.makeFork(base, { id: 3, name: 'PvP copy' });
+  db = L.applyFork(db, 'Rupture', base, a);
+  const parent = db.Rupture.find(f => f.id === 1);
+  check('lineage', 'a fork names its parent', a.forkOf === parent.uid && !!parent.uid ? 1 : 0, 1, 0);
+  check('lineage', 'and has a uid of its own', a.uid && a.uid !== parent.uid ? 1 : 0, 1, 0);
+  a.slots.high[0].name = 'Changed';
+  check('lineage', 'and is a deep copy', parent.slots.high[0].name, 'Gun');
+  check('lineage', 'applyFork is deterministic (safe in a StrictMode updater)',
+    JSON.stringify(L.applyFork({ Rupture: [base] }, 'Rupture', base, a)) === JSON.stringify(L.applyFork({ Rupture: [base] }, 'Rupture', base, a)) ? 1 : 0, 1, 0);
+  check('lineage', 'the parent\'s hull array is replaced, so the library writes it', db.Rupture !== [base] && parent !== base ? 1 : 0, 1, 0);
+  // A second fork, and a fork of the fork.
+  const b = L.makeFork(parent, { id: 4, name: 'PvP cheap' });
+  db = L.applyFork(db, 'Rupture', parent, b);
+  const c = L.makeFork(a, { id: 5, name: 'PvP copy armor' });
+  db = L.applyFork(db, 'Rupture', db.Rupture.find(f => f.id === 3), c);
+  const order = (list) => L.familyOrder(list).map(({ fit, depth }) => `${fit.id}@${depth}`).join(' ');
+  check('lineage', 'families nest, siblings in list order', order(db.Rupture), '1@0 3@1 5@2 4@1 2@0');
+  // A plain COPY (the separate button) carries no lineage: copying a fork must not clone its uid
+  // (two fits answering to one uid) or its forkOf (the copy would nest as a sibling).
+  const plain = L.makeCopy(db.Rupture.find(f => f.id === 3), { id: 9, name: 'PvP copy 2' });
+  check('lineage', 'a plain copy of a fork is a root with no uid', !plain.uid && !plain.forkOf && plain.slots.high[0].name === 'Changed' ? 1 : 0, 1, 0);
+  check('lineage', 'and sits flat in the family order', order([...db.Rupture, plain]), '1@0 3@1 5@2 4@1 2@0 9@0');
+  // The collapsible list: every descendant flat under its root, a fork of a fork naming its parent.
+  const fams = L.families(db.Rupture);
+  const famStr = (F) => `${F.root.id}[${F.forks.map(x => `${x.fit.id}<${x.parent.id}`).join(',')}]`;
+  check('lineage', 'families: forks of forks flatten under the root', fams.map(famStr).join(' '), '1[3<1,5<3,4<1] 2[]');
+  // Search: a hit pulls in the forks below it; a fork hit brings its root as dimmed context.
+  const hitOf = (...ids) => (f) => ids.includes(f.id);
+  const sf = (ids) => { const b = L.searchFamily(fams[0], hitOf(...ids)); return b ? `${b.rootDim ? '~' : ''}${b.root.id}[${b.forks.map(x => x.fit.id).join(',')}]` : 'none'; };
+  check('lineage', 'search: the root matching shows the whole family', sf([1]), '1[3,5,4]');
+  check('lineage', 'search: a mid fork brings its own forks and the dimmed root', sf([3]), '~1[3,5]');
+  check('lineage', 'search: a leaf fork alone', sf([4]), '~1[4]');
+  check('lineage', 'search: nothing matched', sf([2]), 'none');
+  // Promote: 3 (a fork of 1, with fork 5) over 1; 1's other fork 4 follows the new head.
+  const lin = (list) => list.map(f => `${f.id}${f.forkOf ? '<' + list.find(p => p.uid === f.forkOf)?.id : ''}`).join(' ');
+  const promoted = L.promoteFork(db.Rupture, db.Rupture.find(f => f.id === 3));
+  check('lineage', 'promote: the fork takes its parent\'s place and family', lin(promoted), '3 2 1<3 4<3 5<3');
+  // Back again puts 1 on top; every fork follows the head, so 5 (3's own fork) now sits under 1.
+  check('lineage', 'promote: and back again puts the parent back on top', lin(L.promoteFork(promoted, promoted.find(f => f.id === 1))), '1 2 3<1 4<1 5<1');
+  check('lineage', 'promote: a root is left alone', L.promoteFork(db.Rupture, db.Rupture[0]) === db.Rupture ? 1 : 0, 1, 0);
+  const deep = L.promoteFork(db.Rupture, db.Rupture.find(f => f.id === 5));
+  check('lineage', 'promote: a fork of a fork climbs one level', lin(deep), '1 2 5<1 4<1 3<5');
+  check('lineage', 'parentOf finds the parent', L.parentOf(db.Rupture, c)?.id, 3, 0);
+  check('lineage', 'a root has none', L.parentOf(db.Rupture, parent) === null ? 1 : 0, 1, 0);
+
+  // Renamed and merged through a backup: ids and names change, the family does not.
+  const merged = JSON.parse(mergeFitsDB(JSON.stringify({ Rupture: [{ id: 1, name: 'PvP' }] }), JSON.stringify(db))).Rupture;
+  check('lineage', 'a backup merge reallocates ids and suffixes the clash', merged.find(f => f.uid === parent.uid)?.name, 'PvP (2)');
+  check('lineage', 'and the family survives it', L.familyOrder(merged).map(({ fit, depth }) => `${fit.name}@${depth}`).join(' | '),
+    'PvP@0 | PvP (2)@0 | PvP copy@1 | PvP copy armor@2 | PvP cheap@1 | Other@0');
+
+  // Deleting the middle of a family moves its forks up; deleting a root makes them roots.
+  const noMid = L.withoutFit(db.Rupture, { id: 3 });
+  // (Siblings and roots keep list order, so the moved-up fork sorts after the sibling saved before it.)
+  check('lineage', 'delete mid-family: its fork moves up to its parent', order(noMid), '1@0 4@1 5@1 2@0');
+  const noRoot = L.withoutFit(db.Rupture, { id: 1 });
+  check('lineage', 'delete a root: its forks become roots', order(noRoot), '2@0 3@0 5@1 4@0');
+  check('lineage', 'and carry no dangling link', noRoot.find(f => f.id === 3).forkOf === undefined ? 1 : 0, 1, 0);
+
+  // Total over bad data: a missing parent is a root, a cycle neither hides nor repeats a fit.
+  check('lineage', 'a missing parent is a root', order([{ id: 9, uid: 'x', forkOf: 'gone' }]), '9@0');
+  const cyc = [{ id: 1, uid: 'p', forkOf: 'q' }, { id: 2, uid: 'q', forkOf: 'p' }, { id: 3, uid: 'r' }];
+  check('lineage', 'a cycle shows every fit exactly once', L.familyOrder(cyc).map(e => e.fit.id).sort().join(','), '1,2,3');
 }
 
 // UPDATE CHECK - the desktop card and the Android notice read the same GitHub release list, each

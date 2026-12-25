@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useEffect } from "react";
+import { Fragment, useState, useRef, useMemo, useEffect } from "react";
 import { buildShipTaxonomy, shipsUnder, nodeAtPath } from "../lib/ship-taxonomy.js";
 import { nextFitId } from "../lib/fit-tabs.js";
 import { useTabSwipe, slideClass } from "../lib/use-tab-swipe.js";
@@ -18,9 +18,11 @@ import { useSheetDrag, sheetTransform, SheetGrabber, SHEET_EXIT_MS, dismissKeybo
 import { BACK_SCREEN } from "../lib/back-button.js";
 import { useBackHandler } from "../lib/use-back-handler.js";
 import { useSwipeGesture } from "../lib/use-swipe-back.js";
-import { IconPencil, IconCopy, IconClose, IconTag } from "./glyphs.jsx";
+import { IconPencil, IconCopy, IconFork, IconClose, IconTag, IconCompare } from "./glyphs.jsx";
+import { CompareSheet, defaultCompareTarget } from "./CompareSheet.jsx";
 import { t } from "../lib/i18n.js";
 import { IS_WEB_BUILD, phoneAppUrl } from "../lib/web-build.js";
+import { makeFork, makeCopy, applyFork, families, searchFamily, parentOf, promoteFork } from "../lib/fit-lineage.js";
 
 // Module scope on purpose: FittingsScreen reads this inside a useState initializer, which runs
 // BEFORE a const declared later in the component body exists — the temporal dead zone would throw
@@ -214,14 +216,19 @@ function TagSheet({fit, tagColors, allNames, onToggle, onClose}) {
 //
 // `act` bundles the eight handlers rather than threading them through every call site — Recent Fits
 // is a separate component and would otherwise forward all of them by hand.
-function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen}){
+// Forks (lib/fit-lineage.js families): `depth` 1 steps a fork in under its family's root, ONE level
+// however deep the family goes, so a fork of a fork keeps its name on a phone; `forkNote` names its
+// parent when that is not the root. `forkToggle` ({n, open, onToggle}) is the root's "N forks" chip
+// that opens the family. `dim` is a root shown only as context for a fork a search found.
+function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen, depth=0, forkNote, forkToggle, dim}){
   const editing=act.editingFitId===fit.id;
   const btn=(border,color,bg)=>({width:36,height:36,borderRadius:6,background:bg??C.surfaceAlt,border,color,
     cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",padding:0,flexShrink:0,lineHeight:1});
   // A tag's own list already says which tag you are in; repeating it on all 30 rows is noise.
   const tags=tagsOf(fit).filter(tag=>!hideTag||tagKey(tag)!==tagKey(hideTag));
   return(<div style={{display:"flex",alignItems:"center",gap:8,padding:"12px 14px",background:active?C.accentLight:C.surface,
-                      border:`1px solid ${active?C.accentBorder:C.border}`,borderRadius:10,marginBottom:8}}>
+                      border:`1px solid ${active?C.accentBorder:C.border}`,borderRadius:10,marginBottom:8,marginLeft:Math.min(depth,1)*16,
+                      opacity:dim?.6:1}}>
     {showShip&&<img src={eveIcon(Object.values(shipsByClass||{}).flat().find(s=>s.name===ship)?.typeID,64)}
       style={{width:32,height:32,borderRadius:4,objectFit:"contain",background:"#1a1a2e",flexShrink:0}}
       onError={e=>{e.target.style.display="none";}} alt=""/>}
@@ -232,7 +239,8 @@ function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen}){
            onBlur={()=>act.saveRename(ship,fit.id)} onClick={e=>e.stopPropagation()}
            style={{width:"100%",background:C.surfaceAlt,border:`1px solid ${C.accentBorder}`,borderRadius:6,
                    padding:"4px 8px",color:C.text,fontSize:13,fontWeight:600,boxSizing:"border-box"}}/>
-        :<div style={{fontSize:13,fontWeight:600,color:active?C.accent:C.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{fit.name}</div>
+        :<div style={{fontSize:13,fontWeight:600,color:active?C.accent:C.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+          {depth>0&&<span aria-hidden="true" style={{color:C.textMute,fontWeight:500,marginRight:5}}>↳</span>}{fit.name}</div>
       }
       {/* One subtitle line, not two: a cross-hull list needs to name the ship, but a fourth line on
           top of name/modified/tags turns an 18-result search into a scroll. */}
@@ -240,11 +248,13 @@ function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen}){
         {/* `fit.modified` is a display STRING baked at save time ("Aug 6, 2026") and stored on the
             fit, so it stays in whatever language it was written in — reformatting it here would
             need a real date, which the record does not carry. */}
-        {showShip?`${ship} · ${t("Modified {date}",{date:fit.modified})}`:t("Modified {date}",{date:fit.modified})}</div>
+        {[showShip&&ship,forkNote&&t("Fork of {name}",{name:forkNote}),t("Modified {date}",{date:fit.modified})].filter(Boolean).join(" · ")}</div>
       {/* Only the `+`/`+ Tag` chip opens the tag sheet — the row itself used to carry that onClick,
           which (being a block-level flex container) covered the row's full width, not just the chips
           in it, and ate taps meant for opening the fit. An existing tag is not itself clickable. */}
       <div style={{display:"flex",flexWrap:"wrap",gap:4,marginTop:6}}>
+        {forkToggle&&<TagChip name={`${forkToggle.open?"▾":"▸"} ${t({one:"{n} fork",other:"{n} forks"},{n:forkToggle.n})}`}
+          color={C.accent} onClick={e=>{e.stopPropagation();haptic("light");forkToggle.onToggle();}}/>}
         {tags.map(tag=><TagChip key={tag} name={tag} color={colorForTag(tag,tagColors)}/>)}
         <TagChip name={tags.length?"+":`+ ${t("Tag")}`} color={C.textMid} dim
           onClick={e=>{e.stopPropagation();act.setTagSheet({ship,fitId:fit.id});}}/>
@@ -258,6 +268,10 @@ function FitRow({ship, fit, active, act, tagColors, showShip, hideTag, onOpen}){
       title={t("Open a copy")} aria-label={t("Open a copy of {name}",{name:fit.name})}
       style={btn(`1px solid ${C.border}`,C.textMid)}>
       <IconCopy size={17}/></button>
+    <button onClick={e=>{e.stopPropagation();act.openCopyOfFit(ship,fit.name,true);}}
+      title={t("Fork")} aria-label={t("Fork {name}",{name:fit.name})}
+      style={btn(`1px solid ${C.border}`,C.textMid)}>
+      <IconFork size={17}/></button>
     {/* Deleting a fit is NOT undoable — the undo stack holds a fit's CONTENTS and is dropped the
         moment the active fit changes — so the confirm is the safety, and it stays even though the
         row now sits in lists you scroll past rather than navigate to deliberately. */}
@@ -508,7 +522,27 @@ export function ShipInfoSheet({ship, cs, onClose, embedded = false}) {
   // The unit suffixes in F above are deliberately NOT translated: they are SI or CCP symbols (tf, MW,
   // GJ, m³, AU/s) that read the same in every EVE client, and the two columns they sit in are sized
   // for them.
+  // The twelve resistances as rows, so each gets the same ▶ breakdown as every other changed
+  // attribute — the stacking penalty between hardeners, a damage control and resist rigs is the
+  // thing worth seeing here. From a fit only: the engine holds RESONANCES (the fraction let through)
+  // and F.res prints the resist. The base is the hull TYPE's own value, not the engine's getBase():
+  // hull resist bonuses do not stack, so the engine folds them (a Damage Control's hull part) straight
+  // into its base, which would print 59.8% as a Rupture's "base" hull resist instead of 33%.
+  // The "Base Resistances" bars above stay as the at-a-glance hull view, which is all the browser has.
+  const resRow = (label, attr) => {
+    const base = TYPES[ship?.typeID]?.attrs?.[attr] ?? 1, cur = shipEngRes?.attrs?.get?.(attr);
+    return {...R(label, base, cur, F.res, attr), inv:true};
+  };
+  const shipEngRes = cs?.fittedShip ?? null;
   const attrs = {
+    ...(shipEngRes ? {resistances: [
+      resRow(t('Shield EM'), 'shieldEmDamageResonance'), resRow(t('Shield Thermal'), 'shieldThermalDamageResonance'),
+      resRow(t('Shield Kinetic'), 'shieldKineticDamageResonance'), resRow(t('Shield Explosive'), 'shieldExplosiveDamageResonance'),
+      resRow(t('Armor EM'), 'armorEmDamageResonance'), resRow(t('Armor Thermal'), 'armorThermalDamageResonance'),
+      resRow(t('Armor Kinetic'), 'armorKineticDamageResonance'), resRow(t('Armor Explosive'), 'armorExplosiveDamageResonance'),
+      resRow(t('Hull EM'), 'emDamageResonance'), resRow(t('Hull Thermal'), 'thermalDamageResonance'),
+      resRow(t('Hull Kinetic'), 'kineticDamageResonance'), resRow(t('Hull Explosive'), 'explosiveDamageResonance'),
+    ]} : {}),
     fitting: [
       R(t('CPU Output'), ship?.cpu, cs?.cpuTotal, F.tf, 'cpuOutput'),
       R(t('Powergrid Output'), ship?.pg, cs?.pgTotal, F.mw, 'powerOutput'),
@@ -569,7 +603,7 @@ export function ShipInfoSheet({ship, cs, onClose, embedded = false}) {
   };
   // The `attrs` keys are the section ORDER and the React keys; the heading is looked up separately so
   // the two cannot be confused, and so each heading is a literal the catalog audit can find.
-  const sectionLabel=k=>({fitting:t("Fitting"),capacitor:t("Capacitor"),targeting:t("Targeting"),
+  const sectionLabel=k=>({resistances:t("Resistances"),fitting:t("Fitting"),capacitor:t("Capacitor"),targeting:t("Targeting"),
     navigation:t("Navigation"),structure:t("Structure")}[k]??k);
   const twoCol = !!cs;
   const GRID = twoCol ? '1fr auto auto' : '1fr auto';
@@ -830,6 +864,10 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
   // than duplicated, so the horizontal-scroller escape and the axis lock only exist once.
   const {panelRef:_panel,slideDir:_slideDir,swipeHandlers:_swipeHandlers,goTo:_goTo}=useTabSwipe(FIT_SUBTABS,fitSubTab,setFitSubTab);
   const[search,setSearch]=useState("");
+  // Which fork families the user has opened or closed by hand, by `${ship}:${root uid or id}`.
+  // Absent means the default: closed, unless the open fit is one of the forks.
+  const[openFams,setOpenFams]=useState({});
+  const[compareOpen,setCompareOpen]=useState(false);
   // Non-finite ids are FILTERED, not just defaulted. One fit with no `id` used to make this
   // `Math.max(m, undefined + 1)` -> NaN, and NaN is sticky: every fit created afterwards got
   // id NaN. That is invisible until something compares ids, because NaN === NaN is false — the
@@ -881,6 +919,12 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
     setTagEditing(false);
   };
 
+  // The open fit's parent, if it is a fork whose parent is still in the library.
+  const forkParent=(()=>{
+    const hull=activeFit?.ship?fitsDB[activeFit.ship]:null;
+    return hull?parentOf(hull,hull.find(f=>f.name===activeFit.fitName)):null;
+  })();
+
   // A T3 cruiser hull carries ZERO turret/launcher hardpoints of its own — they come entirely from
   // the fitted subsystems. Without this the hardpoint dots never render on a Legion, and addMod's
   // gate reads 0 and refuses every weapon.
@@ -915,19 +959,21 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
     setRenamingFit(false);
   };
 
-  // Open a COPY: branch a fit without touching the original. Names are the app's identity for a
-  // fit (activeFit is {ship,fitName}), so the copy has to get a name nothing else is using.
-  const openCopyOfFit=(ship,fitName)=>{
+  // Open a COPY or a FORK: branch a fit without touching the original. Names are the app's identity
+  // for a fit (activeFit is {ship,fitName}), so the new one has to get a name nothing else is using.
+  // A copy is a stranger to its source; a fork (lib/fit-lineage.js) remembers it, so the hull's list
+  // nests it under its parent and the open fit can say "Fork of …".
+  const openCopyOfFit=(ship,fitName,fork=false)=>{
     const src=(fitsDB[ship]||[]).find(f=>f.name===fitName);
     if(!src)return;
     const taken=new Set((fitsDB[ship]||[]).map(f=>f.name));
-    let name=`${fitName} copy`, n=2;
-    while(taken.has(name))name=`${fitName} copy ${n++}`;
+    const suffix=fork?"fork":"copy";
+    let name=`${fitName} ${suffix}`, n=2;
+    while(taken.has(name))name=`${fitName} ${suffix} ${n++}`;
     const now=new Date().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
-    // Deep-cloned: a shallow copy would share slot arrays with the original, so editing the copy
-    // would silently edit the fit it came from.
-    const copy={...structuredClone(src),id:nextId,name,modified:now};
-    setFitsDB(prev=>({...prev,[ship]:[...(prev[ship]||[]),copy]}));
+    const fields={id:nextId,name,modified:now};
+    const copy=fork?makeFork(src,fields):makeCopy(src,fields);
+    setFitsDB(prev=>fork?applyFork(prev,ship,src,copy):{...prev,[ship]:[...(prev[ship]||[]),copy]});
     setNextId(n2=>n2+1);
     haptic();
     // Handed straight to loadFit, so the pending setFitsDB does not matter.
@@ -992,6 +1038,14 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
       .sort((a,b)=>b.s-a.s||a.r._rank.length-b.r._rank.length||a.i-b.i)
       .map(x=>x.r);
   })():null;
+  // Per render of the results: which fits matched, each hull's families (built on first use), and
+  // which families have already been drawn.
+  const searchFams=(()=>{
+    const hits=new Set((searchResults||[]).filter(r=>r.type==="fit").map(r=>`${r.ship}:${r.fitId}`));
+    const cache=new Map();
+    const of=ship=>{if(!cache.has(ship))cache.set(ship,families(fitsDB[ship]));return cache.get(ship);};
+    return{hits,of,shown:new Set()};
+  })();
 
   // Same sheet the ship image in the fit header opens. Shared by the browse and fits views, which
   // are separate `return`s — hence one element reused rather than two copies. lookupShip resolves
@@ -1127,13 +1181,25 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
           // hulls is to act on what you find without navigating to it first. Resolved from fitsDB
           // rather than rendered from the result: the result is a snapshot of a search, and by the
           // time you tap, the row above it may already have been deleted.
+          //
+          // Fits come out as their FAMILY (lib/fit-lineage.js searchFamily), placed where its best hit
+          // ranked: a matching fit brings every fork below it, so searching a doctrine's name finds the
+          // variants that were renamed away from it, and a matching fork brings its root, dimmed, to
+          // say where it came from. A family shows once, however many of its fits matched.
           if(rr.type==="fit"){
-            const f=(fitsDB[rr.ship]||[]).find(x=>x.id===rr.fitId);
-            if(!f)return null;
-            return <FitRow key={`fit:${rr.ship}:${rr.fitId}`} ship={rr.ship} fit={f} act={fitRowAct}
-              tagColors={tagColors} showShip
+            const fam=searchFams.of(rr.ship).find(F=>F.root.id===rr.fitId||F.forks.some(x=>x.fit.id===rr.fitId));
+            if(!fam||searchFams.shown.has(fam))return null;
+            searchFams.shown.add(fam);
+            const block=searchFamily(fam,f=>searchFams.hits.has(`${rr.ship}:${f.id}`));
+            if(!block)return null;
+            const row=(f,extra)=><FitRow key={`fit:${rr.ship}:${f.id}`} ship={rr.ship} fit={f} act={fitRowAct}
+              tagColors={tagColors}
               active={activeFit?.ship===rr.ship&&activeFit?.fitName===f.name}
-              onOpen={()=>{setSelectedShip(rr.ship);setView("active");loadFit(rr.ship,f.name);}}/>;
+              onOpen={()=>{setSelectedShip(rr.ship);setView("active");loadFit(rr.ship,f.name);}} {...extra}/>;
+            return(<Fragment key={`fam:${rr.ship}:${block.root.id}`}>
+              {row(block.root,{showShip:true,dim:block.rootDim})}
+              {block.forks.map(({fit,parent})=>row(fit,{depth:1,forkNote:parent&&parent!==block.root?parent.name:null}))}
+            </Fragment>);
           }
           // A ship result navigates to a hull rather than acting on a saved thing, so it keeps its
           // own compact row.
@@ -1262,11 +1328,21 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
         {/* The button's own label is substituted by t() itself, so the instruction cannot come to
             name a button that says something else. */}
         {fits.length===0&&<div style={{textAlign:"center",color:C.textMute,marginTop:40,fontSize:13}}>{t("No saved fits — tap + {action} to start",{action:t("New Fit")})}</div>}
-        {fits.map(fit=>(
-          <FitRow key={fit.id} ship={selectedShip} fit={fit} act={fitRowAct} tagColors={tagColors}
-            active={activeFit?.fitName===fit.name&&activeFit?.ship===selectedShip}
-            onOpen={()=>{loadFit(selectedShip,fit.name);setView("active");}}/>
-        ))}
+        {/* As families (lib/fit-lineage.js): each fork right under the fit it was forked from. */}
+        {/* Collapsed by default, so a hull with a dozen experiments still reads as its handful of
+            real fits; a family holding the fit you have open starts open, so you can see where you
+            are. A tap on the chip overrides either default until you leave the app. */}
+        {families(fits).map(({root,forks})=>{
+          const isActive=f=>activeFit?.fitName===f.name&&activeFit?.ship===selectedShip;
+          const key=`${selectedShip}:${root.uid??root.id}`;
+          const open=openFams[key]??forks.some(x=>isActive(x.fit));
+          const row=(fit,extra)=><FitRow key={fit.id} ship={selectedShip} fit={fit} act={fitRowAct} tagColors={tagColors}
+            active={isActive(fit)} onOpen={()=>{loadFit(selectedShip,fit.name);setView("active");}} {...extra}/>;
+          return(<Fragment key={root.id}>
+            {row(root,forks.length?{forkToggle:{n:forks.length,open,onToggle:()=>setOpenFams(p=>({...p,[key]:!open}))}}:{})}
+            {open&&forks.map(({fit,parent})=>row(fit,{depth:1,forkNote:parent&&parent!==root?parent.name:null}))}
+          </Fragment>);
+        })}
       </div>
       {tagSheetEl}
     </div>);
@@ -1297,13 +1373,28 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
               <span style={{display:"flex",color:C.textMid,flexShrink:0}}><IconPencil size={14}/></span>
             </button>
           }
+          {/* A fork names the fit it came from, and a tap opens it: the way back up the family the
+              hull's list shows (lib/fit-lineage.js). Only on a fork, so other fits keep the header as it was. */}
+          {!renamingFit&&forkParent&&<button onClick={()=>{haptic();loadFit(activeFit.ship,forkParent.name);}} className="press"
+            title={t("Open the fit this was forked from")}
+            style={{display:"block",width:"100%",background:"none",border:"none",padding:"2px 0 0",cursor:"pointer",textAlign:"center",
+                    fontSize:10,color:C.textMute,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+            {t("Fork of {name}",{name:forkParent.name})} <span style={{color:C.accent}}>›</span></button>}
         </div>
         {/* This 70px was a bare spacer balancing the "‹ Fits" button so the name sits centred. It
             keeps that width — the name must not shift depending on whether a fit is tagged — but the
             space now carries the one verb that had no home on this screen: tagging was reachable only
             from the fit BROWSER, so filing the fit you were actually working on meant leaving it.
             Opens the same TagSheet the browser rows do, against the same fit record. */}
-        <div style={{width:70,flexShrink:0,display:"flex",justifyContent:"flex-end",alignItems:"center"}}>
+        <div style={{width:70,flexShrink:0,display:"flex",justifyContent:"flex-end",alignItems:"center",gap:4}}>
+          {/* Compare this fit with another (components/CompareSheet.jsx), its parent by default. */}
+          {activeFitRecord&&Object.values(fitsDB).some(l=>l.some(f=>f!==activeFitRecord))&&(
+            <button onClick={()=>{haptic("light");setCompareOpen(true);}} className="press"
+              title={t("Compare with another fit")} aria-label={t("Compare with another fit")}
+              style={{display:"flex",alignItems:"center",padding:"4px 7px",lineHeight:1,cursor:"pointer",borderRadius:7,
+                      background:C.surfaceAlt,border:`1px solid ${C.border}`,color:C.textMid}}>
+              <IconCompare size={14}/></button>
+          )}
           {activeFitRecord&&(()=>{
             const tint=activeFitTags.length?colorForTag(activeFitTags[0],tagColors):null;
             return(<button onClick={()=>{haptic("light");setTagSheet({ship:activeFit.ship,fitId:activeFitRecord.id});}}
@@ -1330,11 +1421,15 @@ export function FittingsScreen({recents,undo,undoDepth,redo,redoDepth,activeFit,
           cannot be open then. */}
       <div ref={_panel} key={fitSubTab} className={slideClass(_slideDir)}
            style={{flex:1,display:"flex",flexDirection:"column",minHeight:0}}>
-      {fitSubTab==="Fit"   &&<FitTab   undo={undo} undoDepth={undoDepth} redo={redo} redoDepth={redoDepth} ship={activeShip} slots={slots} setSlots={setSlots} skills={skills} implants={implants} boosters={boosters} drones={drones} factorInReload={factorInReload} externalBursts={externalBursts} projectedEffects={projectedEffects} dmgProfile={dmgProfile} tgtProfile={tgtProfile} autoFillHardpoints={autoFillHardpoints} closeBrowserOnAdd={closeBrowserOnAdd}/>}
+      {fitSubTab==="Fit"   &&<FitTab   undo={undo} undoDepth={undoDepth} redo={redo} redoDepth={redoDepth} ship={activeShip} slots={slots} setSlots={setSlots} cargoItems={cargoItems} setCargoItems={setCargoItems} skills={skills} implants={implants} boosters={boosters} drones={drones} factorInReload={factorInReload} externalBursts={externalBursts} projectedEffects={projectedEffects} dmgProfile={dmgProfile} tgtProfile={tgtProfile} autoFillHardpoints={autoFillHardpoints} closeBrowserOnAdd={closeBrowserOnAdd}/>}
       {fitSubTab==="Stats" &&<StatsTab ship={activeShip} slots={slots} setSlots={setSlots} skills={skills} implants={implants} boosters={boosters} drones={drones} fighters={fighters} cargoItems={cargoItems} factorInReload={factorInReload} setFactorInReload={setFactorInReload} externalBursts={externalBursts} projectedReps={projectedReps} projectedEffects={projectedEffects} dmgProfile={dmgProfile} setDmgProfile={setDmgProfile} tgtProfile={tgtProfile} setTgtProfile={setTgtProfile} priceHub={priceHub} setPriceHub={setPriceHub} priceSource={priceSource}/>}
       {fitSubTab==="Graph" &&<GraphTab ship={activeShip} slots={slots} skills={skills} implants={implants} boosters={boosters} drones={drones} fighters={fighters} factorInReload={factorInReload} externalBursts={externalBursts} projectedEffects={projectedEffects} tgtProfile={tgtProfile} fitsDB={fitsDB} sourceSkills={sourceSkills} openFitTabs={openFitTabs} onOpenFit={onOpenFit}/>}
       </div>
     </div>
     {tagSheetEl}
+    {compareOpen&&activeFitRecord&&<CompareSheet ship={activeFit.ship} fit={activeFitRecord} fitsDB={fitsDB} sourceSkills={sourceSkills}
+      factorInReload={factorInReload} initialOther={defaultCompareTarget(fitsDB,activeFit.ship,activeFitRecord)}
+      onPromote={f=>setFitsDB(prev=>({...prev,[activeFit.ship]:promoteFork(prev[activeFit.ship],f)}))}
+      onClose={()=>setCompareOpen(false)}/>}
   </div>);
 }

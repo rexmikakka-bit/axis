@@ -7,6 +7,7 @@ import { BottomSheet, ItemDetailSheet, NumpadModal, SheetSearchBar, useSuppressA
 import { MT_ALL_ITEMS, MT_CHARGE_GROUPS, MT_CHARGE_ITEMS, MT_CHILDREN, MT_ITEMS, MT_ROOTS, cargoUnitVolume, cargoVolume, getCompatibleCharges, haptic, isChargeType } from "../lib/core.js";
 import { TYPES, tidByName } from "../calc.js";
 import { nameMatchesQuery } from "../lib/jargon.js";
+import { applyFitFromCargo, rackForType } from "../lib/fit-ops.js";
 import { useSwipeBack } from "../lib/use-swipe-back.js";
 import { t } from "../lib/i18n.js";
 
@@ -190,9 +191,28 @@ export function CargoBrowserSheet({onAdd,onClose,slots,justAdded}){
   </BottomSheet>);
 }
 
-export function CargoScreen({items,setItems,shipCapacity=1150,slots}){
+export function CargoScreen({items,setItems,shipCapacity=1150,slots,setSlots,ship,limits}){
   const[numpad,setNumpad]=useState(null);
   const[info,setInfo]=useState(null);
+  // A module fitted out of the hold lands on a tab you can't see from here, so both outcomes say so:
+  // the Fit tab's red banner for a refusal ("No available slots", a hardpoint, a group limit), and
+  // App's green one for a success.
+  const[banner,setBanner]=useState(null);
+  useEffect(()=>{
+    if(!banner)return;
+    const timer=setTimeout(()=>setBanner(null),banner.kind==="error"?3000:1600);
+    return ()=>clearTimeout(timer);
+  },[banner]);
+  // One module per tap, and the sheet stays open: tap again for the next until the rack is full (the
+  // spammable gesture, not a count to choose up front). The last of a stack closes it, with nothing left to show.
+  const fitOne=entry=>{
+    const r=applyFitFromCargo(slots,items,entry.id,{ship,limits});
+    if(r.error){haptic("heavy");setBanner({kind:"error",msg:r.error,key:Date.now()});return;}
+    haptic("medium");
+    setSlots(r.slots);setItems(r.cargo);
+    if(!r.cargo.some(e=>e.id===entry.id))setInfo(null);
+    setBanner({kind:"success",msg:t("Fitted {name}",{name:entry.name}),key:Date.now()});
+  };
   const[showCargoPicker,setShowCargoPicker]=useState(false);
   // Confirmation for adds made from the browser, which stays open behind the numpad — so the toast
   // fires when the numpad goes away rather than when the item lands, or it would be covered by it.
@@ -219,7 +239,8 @@ export function CargoScreen({items,setItems,shipCapacity=1150,slots}){
   // and used/capacity is the right thing to come back to.
   const[showFree,setShowFree]=useState(false);
   const addItem=item=>{
-    const ex=items.find(e=>e.name===item.name);
+    // Never into an abyssal stack: that entry is one specific roll, not a stack of its base type.
+    const ex=items.find(e=>e.name===item.name&&e.mutaplasmid==null);
     if(ex){setItems(items.map(e=>e.name===item.name?{...e,qty:e.qty+1}:e));setNumpad({...ex,qty:ex.qty+1,fromAdd:true});return;}
     const ni={id:Date.now(),name:item.name,qty:1,vol:item.vol??volOf(item),icon:item.icon,typeID:item.typeID};
     setItems(prev=>[...prev,ni]);
@@ -260,14 +281,25 @@ export function CargoScreen({items,setItems,shipCapacity=1150,slots}){
         // The whole card is the info target, so the two controls sitting on it have to stop the
         // click reaching the card — otherwise editing a quantity or removing an item also opens
         // the sheet behind whatever it did.
-        return(<div key={item.id} onClick={tid?()=>{haptic();setInfo({typeID:tid,name:item.name});}:undefined}
+        const abyssal=item.mutaplasmid!=null;
+        return(<div key={item.id} onClick={tid?()=>{haptic();setInfo({typeID:tid,name:item.name,entry:item});}:undefined}
           style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,marginBottom:6,cursor:tid?"pointer":"default"}}>
           <div style={{width:32,height:32,borderRadius:7,background:C.surfaceAlt,border:`1px solid ${C.border}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0,overflow:"hidden"}}>{tid?<img className="eve-icon" src={eveIcon(tid,32)} width={30} height={30} alt="" onError={e=>{e.target.style.display="none";}}/>:<span style={{fontSize:14}}>📦</span>}</div>
-          <div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:C.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.name}</div><div style={{fontSize:10,color:C.textMute,marginTop:2}}>{(item.qty*volOf(item)).toFixed(1)} m3</div></div>
-          <button className="press" onClick={e=>{e.stopPropagation();haptic();setNumpad(item);}} style={{display:"flex",flexDirection:"column",alignItems:"center",background:C.surfaceAlt,border:`1px solid ${C.border}`,borderRadius:7,padding:"5px 10px",cursor:"pointer"}}>
+          <div style={{flex:1,minWidth:0}}>
+            {/* The abyssal mark the Fit tab's module rows use, so a rolled module reads the same in both places. */}
+            <div style={{display:"flex",alignItems:"center",gap:5,minWidth:0}}>
+              {abyssal&&<span title={t("Abyssal (mutated) module")} style={{fontSize:9,lineHeight:1,fontWeight:800,color:C.danger,background:`${C.danger}22`,border:`1px solid ${C.danger}`,borderRadius:4,padding:"2px 4px",flexShrink:0,display:"inline-flex",alignItems:"center"}}>▲</span>}
+              <span style={{fontSize:12,fontWeight:600,color:C.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.name}</span>
+            </div>
+            <div style={{fontSize:10,color:C.textMute,marginTop:2}}>{(item.qty*volOf(item)).toFixed(1)} m3</div>
+          </div>
+          {/* An abyssal entry is one item, so there is no quantity to edit: the count stays, the control doesn't. */}
+          {abyssal
+            ?<span style={{fontSize:14,fontWeight:800,color:C.text,padding:"5px 10px"}}>1</span>
+            :<button className="press" onClick={e=>{e.stopPropagation();haptic();setNumpad(item);}} style={{display:"flex",flexDirection:"column",alignItems:"center",background:C.surfaceAlt,border:`1px solid ${C.border}`,borderRadius:7,padding:"5px 10px",cursor:"pointer"}}>
             <span style={{fontSize:14,fontWeight:800,color:C.text}}>{item.qty.toLocaleString()}</span>
             <span style={{fontSize:8,color:C.textMute,marginTop:1}}>{t("tap to edit")}</span>
-          </button>
+          </button>}
           {/* There was no way to take anything back OUT of the cargo bay. */}
           <button className="press" onClick={e=>{e.stopPropagation();haptic("heavy");setItems(items.filter(i=>i.id!==item.id));}} aria-label={t("Remove {name}",{name:item.name})} title={t("Remove from cargo")}
             style={{width:28,height:28,flexShrink:0,borderRadius:7,background:"rgba(239,68,68,.08)",border:"1px solid rgba(239,68,68,.25)",color:C.danger,fontSize:16,lineHeight:1,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>&times;</button>
@@ -285,6 +317,16 @@ export function CargoScreen({items,setItems,shipCapacity=1150,slots}){
     {showCargoPicker&&<CargoBrowserSheet slots={slots} onAdd={addItem} justAdded={justAdded} onClose={()=>setShowCargoPicker(false)}/>}
     {/* No onSwap: the Variations tab still lists the family, which for the ammo that fills most
         cargo bays is the useful part, but swapping what is in the bay is the browser's job. */}
-    {info&&<ItemDetailSheet typeID={info.typeID} name={info.name} onClose={()=>setInfo(null)}/>}
+    {/* A module also gets "Fit to Ship" here, the cargo end of the Fit tab's "Move to Cargo". The
+        entry is re-read from `items` so the button acts on the stack as it is now. */}
+    {info&&(()=>{
+      const entry=items.find(i=>i.id===info.entry?.id);
+      const fittable=!!(setSlots&&slots&&entry&&rackForType(info.typeID));
+      return <ItemDetailSheet typeID={info.typeID} name={info.name} mod={entry?.mutaplasmid!=null?entry:undefined} onClose={()=>setInfo(null)}
+        actions={fittable?[{label:t("Fit to Ship"),primary:true,closes:false,onClick:()=>fitOne(entry)}]:undefined}/>;
+    })()}
+    {banner&&<div key={banner.key} style={{position:"fixed",top:"calc(16px + env(safe-area-inset-top, 0px))",left:16,right:16,zIndex:500,
+      background:banner.kind==="error"?C.danger:C.success,color:banner.kind==="error"?"#fff":"#0e0e10",borderRadius:8,padding:"10px 16px",
+      fontSize:13,fontWeight:600,textAlign:"center",boxShadow:"0 4px 16px rgba(0,0,0,.4)",pointerEvents:"none"}}>{banner.msg}</div>}
   </div>);
 }
