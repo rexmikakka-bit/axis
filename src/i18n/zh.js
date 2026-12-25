@@ -489,7 +489,6 @@ export default {
   "Other": "其他",
   "Other Hardwirings": "其他神经强化",
   "Overheat": "超载",
-  "Overheated": "已超载",
   "PILOT SECURITY STATUS": "飞行员安全等级",
   "Paste a fit copied from Pyfa or the in-game fitting window.": "粘贴从 pyfa 或游戏内装配窗口复制的装配。",
   "Paste from clipboard": "从剪贴板粘贴",

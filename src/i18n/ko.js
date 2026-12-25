@@ -490,7 +490,6 @@ export default {
   "Other": "기타",
   "Other Hardwirings": "기타 하드와이어링",
   "Overheat": "오버히트",
-  "Overheated": "오버히트 중",
   "PILOT SECURITY STATUS": "파일럿 시큐리티 스테이터스",
   "Paste a fit copied from Pyfa or the in-game fitting window.": "pyfa 또는 게임 내 피팅 창에서 복사한 피팅을 붙여넣으세요.",
   "Paste from clipboard": "클립보드에서 붙여넣기",

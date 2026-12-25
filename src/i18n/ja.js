@@ -491,7 +491,6 @@ export default {
   "Other": "その他",
   "Other Hardwirings": "その他のハードワイヤリング",
   "Overheat": "オーバーヒート",
-  "Overheated": "オーバーヒート中",
   "PILOT SECURITY STATUS": "パイロットのセキュリティステータス",
   "Paste a fit copied from Pyfa or the in-game fitting window.": "pyfa またはゲーム内のフィッティングウィンドウからコピーしたフィットを貼り付けてください。",
   "Paste from clipboard": "クリップボードから貼り付け",

@@ -510,7 +510,6 @@ export default {
   "Other": "Otro",
   "Other Hardwirings": "Otros cableados",
   "Overheat": "Sobrecalentar",
-  "Overheated": "Sobrecalentado",
   "PILOT SECURITY STATUS": "ESTADO DE SEGURIDAD DEL PILOTO",
   "Paste a fit copied from Pyfa or the in-game fitting window.": "Pega un fitting copiado de Pyfa o de la ventana de equipamiento del juego.",
   "Paste from clipboard": "Pegar desde el portapapeles",

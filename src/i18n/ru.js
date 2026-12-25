@@ -492,7 +492,6 @@ export default {
   "Other": "Прочее",
   "Other Hardwirings": "Прочие хардвайринги",
   "Overheat": "Перегрев",
-  "Overheated": "С перегревом",
   "PILOT SECURITY STATUS": "СТАТУС БЕЗОПАСНОСТИ ПИЛОТА",
   "Paste a fit copied from Pyfa or the in-game fitting window.": "Вставьте фиттинг, скопированный из pyfa или из игрового окна фиттинга.",
   "Paste from clipboard": "Вставить из буфера обмена",
