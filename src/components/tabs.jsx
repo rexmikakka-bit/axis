@@ -9,7 +9,7 @@ import { metaOf, META_COLORS } from "../lib/meta.js";
 import { weaponRacks, rankAmmo } from "../lib/ammo-compare.js";
 import { moduleGestureHistory } from '../lib/module-gesture.js';
 import { fittedAbyssalIds } from '../lib/variation-items.js';
-import { enforceGroupLimit, groupFittedRoom, applyModUpdate, applyRemove, applyRowState, applySubsystemSwap, checkFitRestriction, isTurretWeapon, isMissileLauncher, fitPlacementError, fittedModulePatch, applyMoveToCargo } from '../lib/fit-ops.js';
+import { enforceGroupLimit, groupFittedRoom, applyModUpdate, applyRemove, applyRowState, applySubsystemSwap, checkFitRestriction, isTurretWeapon, isMissileLauncher, fitPlacementError, fittedModulePatch, applyMoveToCargo, applyFitFromCargo } from '../lib/fit-ops.js';
 // Moved to lib/fit-ops.js so the cargo screen can apply the same fitting rules; re-exported for the
 // desktop files that already import it from here.
 export { checkFitRestriction };
@@ -293,11 +293,13 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,se
     // is gripping positions rather than sliding over a surface.
     if(best!==d.overIdx){d.overIdx=best;setDragUI({...d});haptic("light");}
   };
-  const endRowDrag=()=>{
+  // `cancel` (exactly true; a pointer event is not) ends the drag without reordering: the desktop
+  // releasing a row over its Cargo window, which moves the module there instead.
+  const endRowDrag=(cancel)=>{
     const d=dragInfo.current;dragInfo.current=null;
     setDragSelection(false);
     setDragUI(null);
-    if(d&&d.overIdx!==d.fromIdx){reorderRows(d.secKey,d.fromIdx,d.overIdx);haptic("success");}
+    if(d&&cancel!==true&&d.overIdx!==d.fromIdx){reorderRows(d.secKey,d.fromIdx,d.overIdx);haptic("success");}
   };
   // Belt and braces: a drag interrupted by a phone call or an app switch never reaches endRowDrag,
   // and leaving the document unselectable forever would be a strange bug to track down later.
@@ -384,6 +386,16 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,se
     if(!r)return;
     slotsRef.current=r.slots;cargoRef.current=r.cargo;
     setSlots(r.slots);setCargoItems(r.cargo);
+  }:null;
+  // The other way: one module of a cargo stack into the first empty slot of its rack, under the module
+  // browser's rules. For the desktop's cargo-row drag onto the Fitting window; the phone's Cargo
+  // screen does its own (cargo.jsx fitOne). Returns the refusal, or null.
+  const fitFromCargo=setCargoItems?(entryId)=>{
+    const r=applyFitFromCargo(slotsRef.current,cargoRef.current,entryId,{ship,limits:_cs.groupLimits});
+    if(r.error)return r.error;
+    slotsRef.current=r.slots;cargoRef.current=r.cargo;
+    setSlots(r.slots);setCargoItems(r.cargo);
+    return null;
   }:null;
   // How many more of THIS module the hull can actually take: the smallest of its empty slots in that
   // section, its free hardpoints of the matching kind, and whatever its group still has room for. All
@@ -657,7 +669,7 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,se
           // The desktop picks modules in its Browser window (onBrowseRack); subsystems, and the phone, keep the sheet.
           openEmpty:(secKey,id)=>onBrowseRack&&secKey!=="subsystems"?onBrowseRack(secKey,id):setEmptySlot({secKey,id}),hardpointRoom,fillHardpoints,
           openSubsystem:(row)=>setSubInfo({typeID:row.typeID,name:row.name,slotId:row.id}),
-          setRowState,removeMod,moveToCargo,duplicateMod,duplicateRoom,updateMod,startRowDrag,moveRowDrag,endRowDrag,dragUI,rowRefs,
+          setRowState,removeMod,moveToCargo,fitFromCargo,duplicateMod,duplicateRoom,updateMod,startRowDrag,moveRowDrag,endRowDrag,dragUI,rowRefs,
           undo,redo,undoDepth,redoDepth,grouped,setGrouped}}/>:
       /* Dense sets a relative line height: the root's 145% is a fixed 26px by the time it gets here
           (see InlineFrame in ui.jsx), taller than a whole dense row. */

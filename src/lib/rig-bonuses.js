@@ -1,10 +1,12 @@
 // What an ordinary ship rig does, spelled out for its Info page: "+20% Optimal range (hybrid
 // turrets)" and "+10% Powergrid need (hybrid turrets)" instead of the bare maxRangeBonus 20 and
 // drawback 10 the attribute list shows. Read from the rig's own effects, so every rig is covered
-// without a table of them. Synchronizers have their own section (lib/synchronizer.js).
+// without a table of them. Synchronizers have their own section (lib/synchronizer.js). itemBonuses
+// does the same for implants and damage modules.
 import { TYPES, EFFECTS_DATA, ATTR_META } from "../dogma-engine-init.js";
 import { SYNCHRONIZER_GROUP, targetLabel, scopeOf } from "./synchronizer.js";
 import { correctedHighIsGood } from "./compare.js";
+import { t } from "./i18n.js";
 
 const RIG_SLOT_EFFECT = 2663, SHIP_MODULE_CATEGORY = 7;
 const attrName = (id) => ATTR_META[id]?.n ?? ATTR_META[String(id)]?.n ?? null;
@@ -35,19 +37,52 @@ function isDrawback(attr, m, value, named) {
 export function rigBonuses(typeID) {
   const td = TYPES[typeID] ?? TYPES[String(typeID)];
   if (!td || td.c !== SHIP_MODULE_CATEGORY || Number(td.g) === SYNCHRONIZER_GROUP || !(td.e ?? []).includes(RIG_SLOT_EFFECT)) return null;
+  return effectRows(td);
+}
+
+// The same words for the other items whose numbers mean nothing on their own: implants and the
+// passive damage modules. Boosters are left out (their side effects are chance-based).
+const IMPLANT_CATEGORY = 20, CYBERNETICS = 3411;
+const DAMAGE_MOD_GROUPS = new Set(["Gyrostabilizer", "Heat Sink", "Magnetic Field Stabilizer", "Ballistic Control System",
+                                   "Entropic Radiation Sink", "Drone Damage Modules", "Vorton Projector Upgrade"]);
+/** rigBonuses for a rig, the same shape for an implant or a damage module, null otherwise. */
+export function itemBonuses(typeID) {
+  const td = TYPES[typeID] ?? TYPES[String(typeID)];
+  if (!td) return null;
+  if ((td.e ?? []).includes(RIG_SLOT_EFFECT)) return rigBonuses(typeID);
+  // No drawback inference for these: an implant has no penalty, and "worse for the ship" misreads
+  // several of them (an afterburner implant's longer cycle is the bonus, as on Engine Thermal Shielding).
+  if (td.c === IMPLANT_CATEGORY && td.gn !== "Booster") return effectRows(td, false);
+  if (td.c === SHIP_MODULE_CATEGORY && DAMAGE_MOD_GROUPS.has(td.gn)) return effectRows(td, false);
+  return null;
+}
+
+// Bookkeeping, not bonuses: a faction module's Synchronizer marker, an implant set's own counters,
+// and the smuggling chance some implants carry, which nothing in a fit reads.
+const SKIP_TARGET = /^(rigSet|implantSet)|^smugglingChance$/;
+// The neurotoxin implants touch every booster penalty and side-effect chance at once: one row each.
+const groupedLabel = (target) =>
+  /^booster.*Penalty$/.test(target) ? t("Booster side-effect strength")
+  : /^boosterEffectChance\d*$/.test(target) ? t("Booster side-effect chance") : null;
+function effectRows(td, inferDrawback = true) {
   const attrs = td.attrs ?? {};
   const bonuses = [], drawbacks = [];
-  const named = Object.keys(attrs).some(isNamedDrawback);
-  for (const eid of td.e) {
+  const named = !inferDrawback || Object.keys(attrs).some(isNamedDrawback);
+  for (const eid of td.e ?? []) {
     for (const m of EFFECTS_DATA[eid]?.m ?? EFFECTS_DATA[String(eid)]?.m ?? []) {
-      // itemID is the rig changing itself; an assignment (a Higgs Anchor's warpBubbleImmune) is not a
+      // itemID is the item changing itself; an assignment (a Higgs Anchor's warpBubbleImmune) is not a
       // number anyone reads as a bonus.
       if (m.domain === "itemID" || m.operation === 7 || m.operation === -1) continue;
       const attr = attrName(m.modifyingAttributeID), target = attrName(m.modifiedAttributeID);
-      // A resistance effect names all four resonances; the rig carries only the one it bonuses.
-      if (!attr || !target || typeof attrs[attr] !== "number") continue;
-      const list = isDrawback(attr, m, attrs[attr], named) ? drawbacks : bonuses;
-      const label = targetLabel(target), scope = scopeOf(m);
+      // A resistance effect names all four resonances; the rig carries only the one it bonuses. An
+      // implant carries all five attribute bonuses and zeroes the four it does not give.
+      if (!attr || !target || typeof attrs[attr] !== "number" || attrs[attr] === 0 || SKIP_TARGET.test(target)) continue;
+      // A set implant strengthening the rest of its set: the pilot's other implants, reached by its own
+      // group (Snake, Genolution) or by the Cybernetics skill every implant requires (Amulet Omega).
+      const setBonus = m.domain === "charID" && (Number(m.groupID) === Number(td.g) || Number(m.skillTypeID) === CYBERNETICS
+        || ((m.groupID != null || m.skillTypeID != null) && typeof attrs[target] === "number"));
+      const list = !setBonus && isDrawback(attr, m, attrs[attr], named) ? drawbacks : bonuses;
+      const label = setBonus ? t("Set bonus") : groupedLabel(target) ?? targetLabel(target), scope = setBonus ? null : scopeOf(m);
       const same = list.find(r => r.attr === attr && r.label === label && r.op === m.operation);
       if (same) { if (scope && !same.scopes.includes(scope)) same.scopes.push(scope); continue; }
       list.push({ attr, op: m.operation, target, label, scopes: scope ? [scope] : [] });

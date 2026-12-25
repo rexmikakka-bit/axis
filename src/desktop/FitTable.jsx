@@ -10,7 +10,7 @@ import { variantMenuItems } from "./variant-menu.jsx";
 import { ContextMenu } from "./ContextMenu.jsx";
 import { useInspect } from "./inspect-context.jsx";
 import { moduleTarget, chargeTarget } from "./inspect.js";
-import { useItems, useItemDrop, DropHint } from "./items-context.jsx";
+import { useItems, useItemDrop, DropHint, setRowOverCargo, CARGO_DROP_ATTR } from "./items-context.jsx";
 import { currentDrag, draggedItem, isItemDrag, itemKind, chargePatch } from "./items.js";
 import { resourceColor } from "../components/ui.jsx";
 import { requestShipInfo } from "./kit.jsx";
@@ -186,7 +186,7 @@ export function FitTable({ api }) {
   const { hub, source, cols, setCols } = useContext(FitTableConfig);
     const { SECS, getDisplayRows, slots, setSlots, ship, cs, engineStatsBySlotID, validStatesFor,
             openMenu, openEmpty, openSubsystem, setRowState, startRowDrag, moveRowDrag, endRowDrag, dragUI, rowRefs,
-            removeMod, moveToCargo, duplicateMod, duplicateRoom, updateMod, hardpointRoom, fillHardpoints,
+            removeMod, moveToCargo, fitFromCargo, duplicateMod, duplicateRoom, updateMod, hardpointRoom, fillHardpoints,
             undo, redo, undoDepth, redoDepth, grouped, setGrouped } = api;
   // An abyssal module's ISK cell: its Mutamarket asking price when it was fitted from a listing
   // (lib/abyssal-value.js, the valuation the Stats tab, the Price window and the snapshot card use).
@@ -225,7 +225,11 @@ export function FitTable({ api }) {
     // Browser items dropped here: a module is fitted to its rack, a charge loads into every module
     // that takes it — or, dropped on one row, into that row (all of a grouped row's members).
     const items = useItems();
-    const drop = useItemDrop("fitting");
+    // A cargo stack dragged here fits one of it, as the Cargo window's "Fit to ship".
+    const drop = useItemDrop("fitting", undefined, fitFromCargo && {
+      accepts: (from) => from.kind === "cargo",
+      run: (from) => { const err = fitFromCargo(from.id); if (err) items.notify(err); },
+    });
     const [chargeOver, setChargeOver] = useState(null);   // the row key a charge hovers
     const dragKind = drop.over ? itemKind(currentDrag()).kind : null;
     // Reorder by dragging the ROW, as a desktop list does, not only the phone's ≡ grip: a press arms,
@@ -233,8 +237,13 @@ export function FitTable({ api }) {
     // row and reorders through FitTab), so a click still selects and a double click still unfits.
     const press = useRef(null);
     const ROW_DRAG_PX = 5;
-    const rowReorder = (secKey, rowIdx) => secKey === "subsystems" ? {} : {
-      onPointerDown: (e) => { if (e.button === 0) press.current = { secKey, rowIdx, x: e.clientX, y: e.clientY, started: false }; },
+    // The same drag released over the Cargo window moves the module there (all of a grouped row)
+    // instead of reordering. Found by what is under the pointer, since the pointer is captured.
+    const overCargo = (e) => !!moveToCargo && !!document.elementFromPoint(e.clientX, e.clientY)?.closest(`[${CARGO_DROP_ATTR}]`);
+    const rowReorder = (secKey, rowIdx, row) => secKey === "subsystems" ? {} : {
+      // The pressed row rides in `press`: a fast drag can start (and capture the pointer) on a
+      // neighbouring row, whose own handlers then see the release.
+      onPointerDown: (e) => { if (e.button === 0) press.current = { secKey, rowIdx, row, x: e.clientX, y: e.clientY, started: false }; },
       onPointerMove: (e) => {
         const p = press.current; if (!p) return;
         if (!p.started) {
@@ -242,9 +251,15 @@ export function FitTable({ api }) {
           p.started = true; startRowDrag(p.secKey, p.rowIdx)(e);
         }
         moveRowDrag(e);
+        setRowOverCargo(p.row.type !== "empty" && overCargo(e));
       },
-      onPointerUp: () => { const p = press.current; press.current = null; if (p?.started) endRowDrag(); },
-      onPointerCancel: () => { const p = press.current; press.current = null; if (p?.started) endRowDrag(); },
+      onPointerUp: (e) => {
+        const p = press.current; press.current = null; setRowOverCargo(false);
+        if (!p?.started) return;
+        if (p.row.type !== "empty" && overCargo(e)) { endRowDrag(true); moveToCargo(p.secKey, p.row.id, p.row.groupIds); }
+        else endRowDrag();
+      },
+      onPointerCancel: () => { const p = press.current; press.current = null; setRowOverCargo(false); if (p?.started) endRowDrag(); },
     };
     const rowDrop = (secKey, row) => {
       const key = rowKey(secKey, row.id);
@@ -528,7 +543,7 @@ export function FitTable({ api }) {
                   return (
                     <Fragment key={row.rkey || row.id || row.name}>
                     <div ref={el => { rowRefs.current[sec.key + ":" + rowIdx] = el; }}
-                      onClick={ev => clickRow(ev, sec.key, row, rows)} onContextMenu={ev => openContext(ev, sec.key, row)} {...rowDrop(sec.key, row)} {...rowReorder(sec.key, rowIdx)}
+                      onClick={ev => clickRow(ev, sec.key, row, rows)} onContextMenu={ev => openContext(ev, sec.key, row)} {...rowDrop(sec.key, row)} {...rowReorder(sec.key, rowIdx, row)}
                       onDoubleClick={() => sec.key === "subsystems" ? openSubsystem(row) : removeMod(sec.key, row.id)} className="no-select"
                       aria-selected={isSel}
                       style={{ display: "grid", gridTemplateColumns: template, columnGap: 8, alignItems: "center", minHeight: 26, padding: "0 12px",

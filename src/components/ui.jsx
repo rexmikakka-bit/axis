@@ -38,7 +38,7 @@ import { useSwipeBack } from "../lib/use-swipe-back.js";
 import { t } from "../lib/i18n.js";
 import { parseItemLink, resolveItemLink } from "../lib/abyssal-paste.js";
 import { synchronizerBonuses } from "../lib/synchronizer.js";
-import { rigBonuses, rigLine } from "../lib/rig-bonuses.js";
+import { itemBonuses, rigLine } from "../lib/rig-bonuses.js";
 let _typeDescsCache = null;
 function useTypeDescriptions() {
   const [descs, setDescs] = useState(null);
@@ -1394,7 +1394,7 @@ function SynchronizerBonuses({sync, attrs, eng}) {
   );
 }
 
-// An ordinary rig's bonuses and drawbacks in words (lib/rig-bonuses.js), laid out like the trait
+// A rig's, implant's or damage module's bonuses (and a rig's drawbacks) in words (lib/rig-bonuses.js), laid out like the trait
 // lines a subsystem's Traits tab shows: the number, then what it applies to. Fitted, the number is the
 // skilled one, so a rigging skill's halved drawback reads 5% here and keeps its breakdown in the
 // attribute list below.
@@ -1465,9 +1465,9 @@ function ItemInfoPanel({typeID, item, mutaplasmid, overrides,baseOverrides, roll
   // attributes behind them are left out of the list below rather than shown twice.
   const sync = synchronizerBonuses(typeID);
   const syncKeys = new Set(sync?.attrs ?? []);
-  // Any other rig's, in words. Its raw attributes stay in the list: that is where a changed one
-  // (the drawback, under a rigging skill) keeps its ▶ breakdown.
-  const rig = sync ? null : rigBonuses(typeID);
+  // Any other rig's, an implant's or a damage module's, in words. Its raw attributes stay in the
+  // list: that is where a changed one (a rig's drawback, under a rigging skill) keeps its ▶ breakdown.
+  const rig = sync ? null : itemBonuses(typeID);
 
   // Build section rows
   const shownKeys = new Set(syncKeys);
