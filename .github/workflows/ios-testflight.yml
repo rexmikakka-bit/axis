@@ -29,17 +29,15 @@ on:
 jobs:
   testflight:
     name: Archive and upload
-    # xcode-27 (GitHub's macOS 27 image, Xcode 27.1 default) for the iOS 27 SDK. App Store Connect
-    # enforces a minimum SDK and raises it roughly annually: from April 2027 it rejects builds made
-    # with the iOS 26 SDK that macos-26 ships, as macos-15's Xcode 16.4 / iOS 18.5 was rejected before.
-    runs-on: xcode-27
+    # macos-26 (Tahoe) for Xcode 26. App Store Connect enforces a minimum SDK and raises it roughly
+    # annually; macos-15 ships Xcode 16.4 / iOS 18.5 SDK, which is now rejected at upload.
+    runs-on: macos-26
     timeout-minutes: 60
 
     env:
       # Apple's current floor for uploads. Bump this and the runner image together when Apple
       # raises it — the check below turns that from a 409 after a full build into an instant fail.
-      # 27 ahead of Apple's April 2027 floor, so a runner image slipping back to Xcode 26 fails here.
-      MIN_IOS_SDK_MAJOR: '27'
+      MIN_IOS_SDK_MAJOR: '26'
       # Build numbers must strictly increase; App Store Connect rejects a duplicate outright.
       # github.run_number is monotonic per workflow and never resets.
       BUILD_NUMBER: ${{ github.run_number }}
