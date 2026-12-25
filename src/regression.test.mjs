@@ -9345,6 +9345,18 @@ Nanofiber Internal Structure II
   check('rigtext', 'a named drawback wins over direction (longer propmod cycle is the bonus)', rigText('Large Engine Thermal Shielding I'), '+20% Cycle time (Propulsion Module) / −10% Armor HP');
   check('rigtext', 'an add prints an amount, metres as km', rigText('Medium Drone Control Range Augmentor I'), '+15 km Drone control range / −10% CPU output');
   check('rigtext', 'Higgs Anchor: the assignment is left out', rigText('Small Higgs Anchor I'), '−75% Velocity, −55% Inertia modifier, +100% Mass / −10% Warp speed');
+  // Implants and damage modules get the same section (itemBonuses), all bonuses: no drawback inference.
+  const { itemBonuses } = await import('./lib/rig-bonuses.js');
+  const itemText = (n) => { const r = itemBonuses(tid(n)); if (!r) return null; const s = (rows) => rows.map(x => `${rigLine(x, A(n, x.attr))} ${x.label}`).join(', ');
+    return r.drawbacks.length ? `${s(r.bonuses)} / ${s(r.drawbacks)}` : s(r.bonuses); };
+  check('rigtext', 'Gyrostabilizer: damage and rate of fire, scoped', itemText('Gyrostabilizer II'), '−10.5% Weapon cycle time (projectile turrets), +10% Damage (projectile turrets)');
+  check('rigtext', 'Drone Damage Amplifier: the fighter multipliers join the drone row', itemText('Drone Damage Amplifier II'), '+20.5% Damage (drones, fighters)');
+  check('rigtext', 'Snake: zeroed attribute bonuses and the smuggling chance left out, set bonus named', itemText('High-grade Snake Alpha'), '+4 Perception, +0.5% Velocity, +15% Set bonus');
+  check('rigtext', 'Amulet Omega: a set bonus reached through Cybernetics', itemText('High-grade Amulet Omega'), '+50% Set bonus');
+  check('rigtext', 'a missile implant: four damage types, one row', itemText("Zainou 'Snapshot' Heavy Missiles HM-702"), '+2% Damage (Heavy Missiles)');
+  check('rigtext', 'an afterburner implant\'s longer cycle is a bonus, not a drawback', itemText("Eifyr and Co. 'Rogue' Afterburner AB-604"), '+4% Cycle time (afterburners)');
+  check('rigtext', 'a mindlink: buff strength and duration', itemText('Skirmish Command Mindlink'), '+25% Command burst duration (Skirmish Command), +25% Command burst strength (Skirmish Command)');
+  check('rigtext', 'boosters have no section', itemBonuses(tid('Agency \'Overclocker\' SB9 Dose IV')) === null ? 1 : 0, 1, 0);
   check('rigtext', 'Synchronizers, structure rigs and modules have none', [rigBonuses(tid('Medium Caldari Navy Synchronizer')), rigBonuses(tid('Standup M-Set Structure Target Multiplexing I')), rigBonuses(tid('Gyrostabilizer II'))].every(x => x === null) ? 1 : 0, 1, 0);
 
   const rigNode = REAL_MODULE_BROWSER.rigs.find(n => n.id === 3874);

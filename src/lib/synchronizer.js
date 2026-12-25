@@ -66,13 +66,26 @@ const TARGET_LABEL = {
   warpCapacitorNeed: () => t("Warp capacitor need"), accessDifficultyBonus: () => t("Access chance"),
   virusCoherence: () => t("Virus coherence"), cloakingTargetingDelay: () => t("Targeting delay after decloaking"),
   maxGroupActive: () => t("Command bursts"), maxGroupOnline: () => t("Command bursts"),
+  // A Drone Damage Amplifier's fighter half: three ability multipliers, one Damage row with the drones.
+  fighterAbilityAttackMissileDamageMultiplier: () => t("Damage"), fighterAbilityAttackTurretDamageMultiplier: () => t("Damage"),
+  fighterAbilityMissilesDamageMultiplier: () => t("Damage"),
+  // A missile implant bonuses all four damage types: one Damage row.
+  emDamage: () => t("Damage"), thermalDamage: () => t("Damage"), kineticDamage: () => t("Damage"), explosiveDamage: () => t("Damage"),
+  // A mindlink: the four buff values are one strength, beside the duration.
+  warfareBuff1Value: () => t("Command burst strength"), warfareBuff2Value: () => t("Command burst strength"),
+  warfareBuff3Value: () => t("Command burst strength"), warfareBuff4Value: () => t("Command burst strength"),
+  buffDuration: () => t("Command burst duration"), cpuPenaltyPercent: () => t("CPU penalty"),
+  baseMaxScanDeviation: () => t("Scan deviation"),
+  // Mimesis: a Precursor weapon's spool-up ceiling and its step per cycle.
+  damageMultiplierBonusMax: () => t("Max spool-up damage"), damageMultiplierBonusPerCycle: () => t("Spool-up per cycle"),
 };
 // What a bonus applies to, by the group or skill its modifier names. Anything missing falls back to
 // the group's or skill's own name; the hull itself needs none.
 const GROUP_SCOPE = { 53: () => t("energy turrets"), 55: () => t("projectile turrets"), 74: () => t("hybrid turrets"),
   68: () => t("energy nosferatu"), 71: () => t("energy neutralizers"), 201: () => t("ECM") };
 const SKILL_SCOPE = { 3393: () => t("armor repairers"), 3416: () => t("shield boosters"), 21802: () => t("capital shield boosters"),
-  3319: () => t("missiles"), 3450: () => t("afterburners"), 3436: () => t("drones"), 3427: () => t("ECM") };
+  3319: () => t("missiles"), 3450: () => t("afterburners"), 3436: () => t("drones"), 3427: () => t("ECM"),
+  23069: () => t("fighters") };
 
 const attrName = (id) => ATTR_META[id]?.n ?? ATTR_META[String(id)]?.n ?? null;
 const camel = (n) => String(n).replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/^./, c => c.toUpperCase());
