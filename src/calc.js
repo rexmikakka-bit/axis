@@ -2040,8 +2040,34 @@ export function computeProjectedReps(ship, slots, skills = SKILL_DEFAULTS, opts 
  */
 export function calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts = {}) {
   const cs = _calcFitStats(ship, slots, drones, skills, opts);
-  if (cs) attachRetrace(cs, [ship, slots, drones, skills, opts]);
+  if (cs) { attachRetrace(cs, [ship, slots, drones, skills, opts]); attachDpsWithout(cs, [ship, slots, drones, skills, opts]); }
   return cs;
+}
+
+/**
+ * Gives every fitted module a `_dpsWithout()` returning {with, without}: the fit's total DPS as it
+ * stands and with that one module offlined, so a damage module's info tab can say what it adds.
+ * That is its MARGINAL worth — with three Gyrostabilizers each one is the third, the most stacking
+ * penalised — which is the number that answers "is this slot worth it". Resist-weighted against the
+ * target profile like the DPS on the fit screen (equal to raw with no profile).
+ *
+ * On demand and memoised per module for the same reason as attachRetrace: a full recompute, paid
+ * only when someone opens that module's info.
+ */
+function attachDpsWithout(cs, [ship, slots, drones, skills, opts]) {
+  const dps = (s) => (s?.effective?.totalDps ?? s?.totalDps)?.total ?? 0;
+  for (const [id, item] of cs.fittedItems) {
+    let memo;
+    item._dpsWithout = () => {
+      if (memo === undefined) {
+        const off = {};
+        for (const [rack, arr] of Object.entries(slots))
+          off[rack] = Array.isArray(arr) ? arr.map(s => s?.id === id ? { ...s, state: 'offline' } : s) : arr;
+        memo = { with: dps(cs), without: dps(_calcFitStats(ship, off, drones, skills, opts)) };
+      }
+      return memo;
+    };
+  }
 }
 
 /**
