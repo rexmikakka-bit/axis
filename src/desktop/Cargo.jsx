@@ -9,7 +9,8 @@ import { useInspect } from "./inspect-context.jsx";
 import { typeTarget } from "./inspect.js";
 import { variantMenuItems } from "./variant-menu.jsx";
 import { Empty, TYPE } from "./kit.jsx";
-import { useItemDrop, DropHint, useItems } from "./items-context.jsx";
+import { useItemDrop, DropHint, useItems, useRowOverCargo, CARGO_DROP_ATTR } from "./items-context.jsx";
+import { dragProps } from "./items.js";
 import { applyFitFromCargo, rackForType } from "../lib/fit-ops.js";
 import { abyssalGrade } from "../lib/eft-export.js";
 import { resourceColor } from "../components/ui.jsx";
@@ -26,6 +27,8 @@ export default function CargoPanel({ s, capacity, ship, limits }) {
   const setInfo = (tid) => insp.inspect(typeTarget(tid), "info");
   const rs = useRowSelect();
   const drop = useItemDrop("cargo");
+  // A Fitting window row held over this window: released, it moves to cargo (FitTable does the move).
+  const rowOver = useRowOverCargo();
   if (!s.activeFit?.ship) return <Empty>{t("Open a fit from the Browser to see it here.")}</Empty>;
   const items = s.cargoItems ?? [];
   const used = cargoVolume(items);
@@ -52,8 +55,8 @@ export default function CargoPanel({ s, capacity, ship, limits }) {
   // m³ per stack rides in the row tooltip: the window is narrow by default and the name is what you read.
   const cols = "18px minmax(0,1fr) 52px 16px";
   return (
-    <div {...drop.props} {...rs.blankProps([{ label: t("Add to cargo…"), onSelect: () => itemOps.browse("cargo") }])} style={{ height: "100%", display: "flex", flexDirection: "column", position: "relative" }}>
-      <DropHint over={drop.over} ok={drop.ok} label={t("Add to cargo")} />
+    <div {...drop.props} {...{ [CARGO_DROP_ATTR]: "" }} {...rs.blankProps([{ label: t("Add to cargo…"), onSelect: () => itemOps.browse("cargo") }])} style={{ height: "100%", display: "flex", flexDirection: "column", position: "relative" }}>
+      <DropHint over={drop.over || rowOver} ok={drop.ok || rowOver} label={rowOver ? t("Move to cargo") : t("Add to cargo")} />
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", flex: "none", borderBottom: `1px solid ${C.border}` }}>
         <span style={{ fontSize: TYPE.label, color: C.textMid }}>{t("Cargo")}</span>
         <span style={{ fontSize: TYPE.value, color: over ? C.danger : C.text, fontVariantNumeric: "tabular-nums" }}>
@@ -86,8 +89,10 @@ export default function CargoPanel({ s, capacity, ship, limits }) {
             { divider: true },
             { label: t("Remove"), hint: t("double-click · Del"), danger: true, onSelect: () => remove(e.id) },
           ] });
+          // A module stack drags onto the Fitting window, which fits one of it (as "Fit to ship").
+          const drag = tid && rackForType(tid) ? dragProps({ typeID: tid, name: e.name }, { kind: "cargo", id: e.id }) : {};
           return (
-            <div key={e.id} {...rp} title={`${e.name} · ${vol.toLocaleString(undefined, { maximumFractionDigits: 1 })} m³`} style={{ ...rp.style, display: "grid", gridTemplateColumns: cols, columnGap: 8, alignItems: "center", minHeight: 28, padding: "0 12px", borderBottom: `1px solid ${C.border}99` }}>
+            <div key={e.id} {...rp} {...drag} title={`${e.name} · ${vol.toLocaleString(undefined, { maximumFractionDigits: 1 })} m³`} style={{ ...rp.style, display: "grid", gridTemplateColumns: cols, columnGap: 8, alignItems: "center", minHeight: 28, padding: "0 12px", borderBottom: `1px solid ${C.border}99` }}>
               <span>{tid && <img className="eve-icon" src={eveIcon(tid, 32)} width={18} height={18} alt="" onError={ev => { ev.target.style.visibility = "hidden"; }} />}</span>
               <span title={e.name} style={{ fontSize: TYPE.label, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {/* The Fitting window's abyssal grade mark, so a rolled module reads the same in both. */}

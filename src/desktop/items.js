@@ -259,18 +259,22 @@ export function addItem(env, item, to) {
 let dragging = null;
 export const currentDrag = () => dragging;
 
-/** Props for a draggable item row. */
-export function dragProps(item) {
+/**
+ * Props for a draggable item row. `from` marks an item that already belongs to the fit (a cargo
+ * stack: {kind: "cargo", id}); only a window that can MOVE it from there takes the drop (useItemDrop's
+ * `move`), and the rest refuse it rather than add a second copy.
+ */
+export function dragProps(item, from = null) {
   return {
     draggable: true,
     onDragEnd: () => { dragging = null; },
     onDragStart: (e) => {
       // An abyssal roll travels with its rolled values, so it lands as that roll.
       const roll = item.mutations ? { mutaplasmid: item.mutaplasmid ?? null, mutations: item.mutations, abyssalItemId: item.abyssalItemId ?? null } : {};
-      dragging = { typeID: item.typeID ?? null, name: item.name, ...roll };
+      dragging = { typeID: item.typeID ?? null, name: item.name, ...roll, ...(from ? { from } : {}) };
       e.dataTransfer.setData(ITEM_MIME, JSON.stringify(dragging));
       e.dataTransfer.setData("text/plain", item.name);
-      e.dataTransfer.effectAllowed = "copy";
+      e.dataTransfer.effectAllowed = from ? "move" : "copy";
     },
   };
 }
