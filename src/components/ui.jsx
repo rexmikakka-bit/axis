@@ -38,7 +38,7 @@ import { useSwipeBack } from "../lib/use-swipe-back.js";
 import { t } from "../lib/i18n.js";
 import { parseItemLink, resolveItemLink } from "../lib/abyssal-paste.js";
 import { synchronizerBonuses } from "../lib/synchronizer.js";
-import { itemBonuses, rigLine, isDamageMod } from "../lib/rig-bonuses.js";
+import { itemBonuses, rigLine } from "../lib/rig-bonuses.js";
 let _typeDescsCache = null;
 function useTypeDescriptions() {
   const [descs, setDescs] = useState(null);
@@ -1398,12 +1398,38 @@ function SynchronizerBonuses({sync, attrs, eng}) {
 // lines a subsystem's Traits tab shows: the number, then what it applies to. Fitted, the number is the
 // skilled one, so a rigging skill's halved drawback reads 5% here and keeps its breakdown in the
 // attribute list below.
-function RigBonuses({rig, attrs, eng, typeID}) {
+// What a fitted module is worth to this fit: total DPS and EHP with it against the same fit with it
+// offlined (calc.js attachVariants), each shown only when the module moves it. A damage module or a
+// weapon reads in DPS, a plate, extender or hardener in EHP, and a rig's HP drawback as an EHP loss.
+// Worked out after the first paint: it is a whole-fit recompute, and the rest of the panel needn't wait.
+export const signedFmt = (n) => `${n < 0 ? '−' : '+'}${Math.abs(n) >= 100 ? Math.abs(n).toFixed(0) : Math.abs(n).toFixed(1)}`;
+function FitImpact({eng}) {
+  const [d, setD] = useState(null);
+  useEffect(() => { setD(null); if (!eng?._without) return; const id = setTimeout(() => setD(eng._without()), 0); return () => clearTimeout(id); }, [eng]);
+  if (!d) return null;
+  const rows = [['dps', t("Total DPS")], ['ehp', t("EHP")]].flatMap(([k, label]) => {
+    const gain = d.with[k] - d.without[k];
+    if (!(Math.abs(gain) > Math.max(0.05, Math.abs(d.with[k]) * 1e-3))) return [];
+    return [{ label, gain, pct: d.without[k] > 0 ? gain / d.without[k] * 100 : null }];
+  });
+  if (!rows.length) return null;
+  return (
+    <div style={{marginBottom:12}}>
+      <div style={{fontSize:10,fontWeight:700,color:C.textMute,textTransform:'uppercase',letterSpacing:.5,marginBottom:4}}>{t("On this fit")}</div>
+      {rows.map(r => (
+        <div key={r.label} style={{display:'flex',gap:6,padding:'2px 0'}}>
+          <span style={{fontSize:12,fontWeight:700,color:r.gain > 0 ? C.rig : C.danger,flexShrink:0,fontVariantNumeric:'tabular-nums'}}>
+            {signedFmt(r.gain)}{r.pct != null ? ` (${r.pct < 0 ? '−' : '+'}${Math.abs(r.pct).toFixed(1)}%)` : ''}
+          </span>
+          <span style={{fontSize:12,color:C.textMid}}>{r.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RigBonuses({rig, attrs, eng}) {
   const val = (k) => eng ? eng.get(k) : attrs[k];
-  // A fitted damage module also says what it adds to this fit's DPS (calc.js attachDpsWithout).
-  const d = isDamageMod(typeID) ? eng?._dpsWithout?.() : null;
-  const gain = d && d.with > 0 ? d.with - d.without : null;
-  const fmt = (n) => n >= 100 ? n.toFixed(0) : n.toFixed(1);
   const Group = ({label, rows, color}) => rows.length > 0 && (
     <div style={{marginBottom:8}}>
       <div style={{fontSize:10,fontWeight:700,color:C.textMute,textTransform:'uppercase',letterSpacing:.5,marginBottom:4}}>{label}</div>
@@ -1417,17 +1443,6 @@ function RigBonuses({rig, attrs, eng, typeID}) {
   );
   return (
     <div style={{marginBottom:12}}>
-      {gain != null && (
-        <div style={{marginBottom:8}}>
-          <div style={{fontSize:10,fontWeight:700,color:C.textMute,textTransform:'uppercase',letterSpacing:.5,marginBottom:4}}>{t("On this fit")}</div>
-          <div style={{display:'flex',gap:6,padding:'2px 0'}}>
-            <span style={{fontSize:12,fontWeight:700,color:C.rig,flexShrink:0,fontVariantNumeric:'tabular-nums'}}>
-              +{fmt(gain)}{d.without > 0 ? ` (+${(gain / d.without * 100).toFixed(1)}%)` : ''}
-            </span>
-            <span style={{fontSize:12,color:C.textMid}}>{t("Total DPS")}</span>
-          </div>
-        </div>
-      )}
       <Group label={t("Bonuses")} rows={rig.bonuses} color={C.rig}/>
       <Group label={t("Drawbacks")} rows={rig.drawbacks} color={C.danger}/>
     </div>
@@ -1637,7 +1652,8 @@ function ItemInfoPanel({typeID, item, mutaplasmid, overrides,baseOverrides, roll
         </div>
       )}
       {sync && <SynchronizerBonuses sync={sync} attrs={attrs} eng={eng}/>}
-      {rig && <RigBonuses rig={rig} attrs={attrs} eng={eng} typeID={typeID}/>}
+      <FitImpact eng={eng}/>
+      {rig && <RigBonuses rig={rig} attrs={attrs} eng={eng}/>}
       {/* Base resistances — right under Required Skills, same slot on every item that has them,
           rather than wherever Shield happened to fall in the attribute section order. */}
       {resistLayers.length > 0 && (

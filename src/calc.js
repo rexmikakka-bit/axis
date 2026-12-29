@@ -2040,30 +2040,48 @@ export function computeProjectedReps(ship, slots, skills = SKILL_DEFAULTS, opts 
  */
 export function calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts = {}) {
   const cs = _calcFitStats(ship, slots, drones, skills, opts);
-  if (cs) { attachRetrace(cs, [ship, slots, drones, skills, opts]); attachDpsWithout(cs, [ship, slots, drones, skills, opts]); }
+  if (cs) { attachRetrace(cs, [ship, slots, drones, skills, opts]); attachVariants(cs, [ship, slots, drones, skills, opts]); }
   return cs;
 }
 
 /**
- * Gives every fitted module a `_dpsWithout()` returning {with, without}: the fit's total DPS as it
- * stands and with that one module offlined, so a damage module's info tab can say what it adds.
- * That is its MARGINAL worth — with three Gyrostabilizers each one is the third, the most stacking
- * penalised — which is the number that answers "is this slot worth it". Resist-weighted against the
- * target profile like the DPS on the fit screen (equal to raw with no profile).
+ * The two headline numbers of a stats object, computed as the fit screen shows them: total DPS
+ * resist-weighted against the target profile (equal to raw with none), and EHP weighted by the
+ * incoming damage profile (an even split with none). What "what does this module do for the fit"
+ * compares, on the info tab and in Variations.
+ */
+export function headlineStats(cs, damageProfile) {
+  if (!cs) return null;
+  const dps = (cs.effective?.totalDps ?? cs.totalDps)?.total ?? 0;
+  const p = damageProfile?.length === 4 && damageProfile.some(v => v > 0) ? damageProfile : [1, 1, 1, 1];
+  const sum = p.reduce((a, v) => a + v, 0);
+  const r = cs.resists ?? {};
+  const layer = (hp, res) => (hp ?? 0) / Math.max(1e-4, ['em', 'th', 'kin', 'exp'].reduce((a, k, i) => a + p[i] / sum * (1 - (res?.[k] ?? 0) / 100), 0));
+  return { dps, ehp: layer(cs.shieldHP, r.shield) + layer(cs.armorHP, r.armor) + layer(cs.hullHP, r.hull) };
+}
+
+/**
+ * `cs._variant(edit)`: the same fit's stats with its slots passed through `edit` first, every other
+ * input (skills, implants, boosts, profiles) unchanged. And per fitted module, `_without()`: the
+ * headline stats with and without that one module (offlined), so its info tab can say what it adds.
+ * That is its MARGINAL worth: with three Gyrostabilizers each one is the third, the most stacking
+ * penalised, which is the number that answers "is this slot worth it".
  *
  * On demand and memoised per module for the same reason as attachRetrace: a full recompute, paid
  * only when someone opens that module's info.
  */
-function attachDpsWithout(cs, [ship, slots, drones, skills, opts]) {
-  const dps = (s) => (s?.effective?.totalDps ?? s?.totalDps)?.total ?? 0;
+function attachVariants(cs, [ship, slots, drones, skills, opts]) {
+  cs._variant = (edit) => {
+    const next = {};
+    for (const [rack, arr] of Object.entries(slots)) next[rack] = Array.isArray(arr) ? arr.map(edit) : arr;
+    return _calcFitStats(ship, next, drones, skills, opts);
+  };
   for (const [id, item] of cs.fittedItems) {
     let memo;
-    item._dpsWithout = () => {
+    item._without = () => {
       if (memo === undefined) {
-        const off = {};
-        for (const [rack, arr] of Object.entries(slots))
-          off[rack] = Array.isArray(arr) ? arr.map(s => s?.id === id ? { ...s, state: 'offline' } : s) : arr;
-        memo = { with: dps(cs), without: dps(_calcFitStats(ship, off, drones, skills, opts)) };
+        const off = cs._variant(s => s?.id === id ? { ...s, state: 'offline' } : s);
+        memo = { with: headlineStats(cs, opts.damageProfile), without: headlineStats(off, opts.damageProfile) };
       }
       return memo;
     };
