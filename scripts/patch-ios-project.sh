@@ -66,6 +66,57 @@ $PB -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPor
 $PB -c "Delete :NSPhotoLibraryAddUsageDescription" "$PLIST" 2>/dev/null || true
 $PB -c "Add :NSPhotoLibraryAddUsageDescription string Axis saves the fit snapshot images you choose to your photo library." "$PLIST"
 
+# ── Scene lifecycle ──────────────────────────────────────────────────────────
+# An app built against the iOS 27 SDK MUST use the UIScene lifecycle: UIKit traps at launch
+# (_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption, SIGTRAP) in any app that does
+# not. That was 1.30.2's launch crash, the first build on Xcode 27. Capacitor 8's template is still
+# app-delegate only (Capacitor 9's adopts scenes), so declare one storyboard-backed window scene.
+#
+# The delegate class is appended to AppDelegate.swift rather than shipped as its own file: a new
+# .swift file would have to be registered in project.pbxproj, and AppDelegate.swift is already
+# compiled. Under scenes iOS stops calling application(_:open:options:), so the delegate forwards
+# URLs to ApplicationDelegateProxy itself — without that the ESI login's eveauth-visviva:// callback
+# never reaches the App plugin's appUrlOpen and the login silently never completes.
+$PB -c "Delete :UIApplicationSceneManifest" "$PLIST" 2>/dev/null || true
+$PB -c "Add :UIApplicationSceneManifest dict" "$PLIST"
+$PB -c "Add :UIApplicationSceneManifest:UIApplicationSupportsMultipleScenes bool false" "$PLIST"
+$PB -c "Add :UIApplicationSceneManifest:UISceneConfigurations dict" "$PLIST"
+$PB -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication array" "$PLIST"
+SC=":UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0"
+$PB -c "Add $SC dict" "$PLIST"
+$PB -c "Add $SC:UISceneConfigurationName string Default Configuration" "$PLIST"
+$PB -c "Add $SC:UISceneDelegateClassName string \$(PRODUCT_MODULE_NAME).SceneDelegate" "$PLIST"
+$PB -c "Add $SC:UISceneStoryboardFile string Main" "$PLIST"
+
+APPDELEGATE="ios/App/App/AppDelegate.swift"
+grep -q "class SceneDelegate" "$APPDELEGATE" || cat >> "$APPDELEGATE" <<'SWIFT'
+
+// Added by scripts/patch-ios-project.sh: the iOS 27 SDK requires the scene lifecycle.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        if let url = connectionOptions.urlContexts.first?.url {
+            _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: url, options: [:])
+        }
+        if let activity = connectionOptions.userActivities.first {
+            _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, continue: activity, restorationHandler: { _ in })
+        }
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        for context in URLContexts {
+            _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: context.url, options: [:])
+        }
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, continue: userActivity, restorationHandler: { _ in })
+    }
+}
+SWIFT
+grep -q "class SceneDelegate" "$APPDELEGATE" || { echo "SceneDelegate not added to $APPDELEGATE"; exit 1; }
+
 # ── Export compliance ────────────────────────────────────────────────────────
 # Declaring this up front skips the "does your app use encryption?" prompt on every single upload.
 # False is correct here: the app ships no cryptography of its own and only makes ordinary HTTPS
@@ -79,3 +130,4 @@ echo "  url scheme     $SCHEME://"
 echo "  device family  iPhone only"
 echo "  orientation    portrait only"
 echo "  encryption     exempt"
+echo "  lifecycle      UIScene (one storyboard window scene)"
