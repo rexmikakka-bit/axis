@@ -9379,6 +9379,22 @@ Nanofiber Internal Structure II
     check('rigtext', 'variations: swapping a BCS group to T1 = the fit with T1 BCSs', cs._swapStats([low[0].id, low[1].id], { typeID: tid('Ballistic Control System I'), name: 'Ballistic Control System I' }).dps, swapped.totalDps.total, 1e-9);
     check('rigtext', 'damage module DPS: a BCS adds no EHP', cs.fittedItems.get(low[0].id)._without().with.ehp - cs.fittedItems.get(low[0].id)._without().without.ehp, 0, 0);
   }
+  // The pilot sheet's training time (lib/train-time.js), against EVE's published skill-point table.
+  {
+    const { spForLevel, skillTrainSeconds, missingTrainTime, fmtTrainTime } = await import('./lib/train-time.js');
+    check('train', 'rank 1 skill points per level', [1, 2, 3, 4, 5].map(l => spForLevel(1, l)).join(','), '250,1415,8000,45255,256000');
+    check('train', 'rank 5 level V', spForLevel(5, 5), 1280000, 0);
+    // Gunnery: rank 1, perception/willpower. 27/21 trains 27 + 10.5 = 37.5 SP a minute.
+    const P = { charisma: 17, intelligence: 17, memory: 17, perception: 27, willpower: 21 };
+    check('train', 'Gunnery 0 → V at 27/21', skillTrainSeconds(3300, 0, 5, P), 256000 / 37.5 * 60, 1e-9);
+    check('train', 'Gunnery IV → V counts only the last level', skillTrainSeconds(3300, 4, 5, P), (256000 - 45255) / 37.5 * 60, 1e-9);
+    const gun = SKILL_CATALOG.find(e => e.typeID === 3300);
+    const r = missingTrainTime([{ key: gun.key, have: 4, required: 5 }, { key: gun.key, have: 3, required: 4 }], P);
+    check('train', 'missing list total sums its rows', r.total, r.rows[0].seconds + r.rows[1].seconds, 1e-9);
+    check('train', 'an unknown skill makes the total unknown', missingTrainTime([{ key: 'noSuchSkill', have: 0, required: 1 }], P).total === null ? 1 : 0, 1, 0);
+    check('train', 'format: days and hours', fmtTrainTime(3 * 86400 + 4 * 3600 + 59), '3d 4h');
+    check('train', 'format: hours and minutes, rounded up', fmtTrainTime(5 * 3600 + 11 * 60 + 1), '5h 12m');
+  }
   // ...and a tank module what it adds to EHP, weighted by the incoming damage profile like the Stats page.
   {
     let n = 0; const S = (name, state) => ({ ...M(name, state), id: `e${n++}` });

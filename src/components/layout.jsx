@@ -3,7 +3,8 @@ import { C, DISPLAY, onLight } from "../theme.js";
 import { eveIcon, eveRender } from "../lib/icons.js";
 import { haptic, lookupShip, navIcons } from "../lib/core.js";
 import { fitToEFT } from "../lib/eft-export.js";
-import { PILOT_ALL_V, PILOT_ALPHA, PILOT_ME, esiPilot, profilePilot, describeSkillSheet } from "../lib/pilot.js";
+import { PILOT_ALL_V, PILOT_ALPHA, PILOT_ME, esiPilot, esiPilotId, profilePilot, describeSkillSheet } from "../lib/pilot.js";
+import { missingTrainTime, fmtTrainTime, DEFAULT_ATTRIBUTES } from "../lib/train-time.js";
 import { SKILL_CATALOG } from "../calc.js";
 import { useSheetDrag, sheetTransform, SheetGrabber, SHEET_EXIT_MS } from "../lib/use-sheet-drag.jsx";
 import { useDeskSheet, DESK_OVERLAY, deskPanel } from "../lib/sheet-frame.js";
@@ -229,6 +230,13 @@ export function PilotSheet({pilot,setPilot,missing,appSkills,skillProfiles=[],on
     })),
   ];
   const cur=pilot??PILOT_ALL_V;
+  // Training time for the gap, on the pilot's own attributes when they are a synced character
+  // ("Your Skills" counts when the sheet is still exactly one character's sync), otherwise defaults.
+  const attrsAll=(()=>{ try{ return esi.getAllCharacterAttributes(); }catch{ return {}; } })();
+  const sameSheet=(m)=>m&&Object.keys(m).every(k=>(appSkills?.[k]??5)===m[k]);
+  const attrId=esiPilotId(cur)??(cur===PILOT_ME?chars.find(c=>sameSheet(cached[String(c.characterId)]))?.characterId:null);
+  const attrs=attrId!=null?attrsAll[String(attrId)]:null;
+  const train=missingTrainTime(missing,attrs??DEFAULT_ATTRIBUTES);
   const desk=useDeskSheet();   // desktop: a centred dialog, same content (lib/sheet-frame.js)
   return(
     <div onClick={sheet.dismiss} style={desk?DESK_OVERLAY:{position:"fixed",inset:0,zIndex:300,display:"flex",flexDirection:"column",justifyContent:"flex-end"}}>
@@ -261,8 +269,12 @@ export function PilotSheet({pilot,setPilot,missing,appSkills,skillProfiles=[],on
           <div style={{padding:"10px 16px 4px",fontSize:11,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",
                        color:missing.length?C.danger:C.success}}>
             {missing.length?t({one:"{n} skill insufficient",other:"{n} skills insufficient"},{n:missing.length}):t("All skill requirements met")}
+            {missing.length>0&&train.total!=null&&<span style={{color:C.textMid,textTransform:"none",letterSpacing:0,fontWeight:600}}> · {t("{time} to train",{time:fmtTrainTime(train.total)})}</span>}
           </div>
-          {missing.map(m=>{
+          {missing.length>0&&<div style={{padding:"0 16px 6px",fontSize:10,color:C.textMute}}>
+            {attrs?t("Estimated on this character's attributes, without implants."):t("Estimated on default attributes (20 each).")}
+          </div>}
+          {train.rows.map(m=>{
           // Built as one sentence with the item list substituted in, rather than concatenated in
           // the JSX: "needed by" lands in a different place in the sentence in half these languages,
           // and a translator can only move it if the whole line is one key. The item NAMES inside it
@@ -277,8 +289,9 @@ export function PilotSheet({pilot,setPilot,missing,appSkills,skillProfiles=[],on
                   <span style={{color:C.textMute}}> / {m.required}</span>
                 </span>
               </div>
-              <div style={{fontSize:10,color:C.textMute,marginTop:2}}>
-                {t("{group} · needed by {items}",{group:m.group,items:shown})}
+              <div style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:10,color:C.textMute,marginTop:2}}>
+                <span>{t("{group} · needed by {items}",{group:m.group,items:shown})}</span>
+                {m.seconds!=null&&<span style={{flexShrink:0,fontVariantNumeric:"tabular-nums"}}>{fmtTrainTime(m.seconds)}</span>}
               </div>
             </div>
           );})}
