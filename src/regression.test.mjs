@@ -9346,7 +9346,7 @@ Nanofiber Internal Structure II
   check('rigtext', 'an add prints an amount, metres as km', rigText('Medium Drone Control Range Augmentor I'), '+15 km Drone control range / −10% CPU output');
   check('rigtext', 'Higgs Anchor: the assignment is left out', rigText('Small Higgs Anchor I'), '−75% Velocity, −55% Inertia modifier, +100% Mass / −10% Warp speed');
   // Implants and damage modules get the same section (itemBonuses), all bonuses: no drawback inference.
-  const { itemBonuses } = await import('./lib/rig-bonuses.js');
+  const { itemBonuses, isDamageMod } = await import('./lib/rig-bonuses.js');
   const itemText = (n) => { const r = itemBonuses(tid(n)); if (!r) return null; const s = (rows) => rows.map(x => `${rigLine(x, A(n, x.attr))} ${x.label}`).join(', ');
     return r.drawbacks.length ? `${s(r.bonuses)} / ${s(r.drawbacks)}` : s(r.bonuses); };
   check('rigtext', 'Gyrostabilizer: damage and rate of fire, scoped', itemText('Gyrostabilizer II'), '−10.5% Weapon cycle time (projectile turrets), +10% Damage (projectile turrets)');
@@ -9358,6 +9358,24 @@ Nanofiber Internal Structure II
   check('rigtext', 'a mindlink: buff strength and duration', itemText('Skirmish Command Mindlink'), '+25% Command burst duration (Skirmish Command), +25% Command burst strength (Skirmish Command)');
   check('rigtext', 'boosters have no section', itemBonuses(tid('Agency \'Overclocker\' SB9 Dose IV')) === null ? 1 : 0, 1, 0);
   check('rigtext', 'Synchronizers, structure rigs and modules have none', [rigBonuses(tid('Medium Caldari Navy Synchronizer')), rigBonuses(tid('Standup M-Set Structure Target Multiplexing I')), rigBonuses(tid('Gyrostabilizer II'))].every(x => x === null) ? 1 : 0, 1, 0);
+
+  // A fitted damage module's info tab says what it adds to the fit's DPS: the fit as it stands
+  // against the same fit with that one module gone, so a third BCS shows a third BCS's worth.
+  {
+    let n = 0; const S = (name, state, ammo) => ({ ...M(name, state, ammo), id: `d${n++}` });
+    const ship = { typeID: tid('Raven'), name: 'Raven' };
+    const high = Array.from({ length: 7 }, () => S('Heavy Missile Launcher II', 'active', 'Scourge Fury Heavy Missile'));
+    const low = [S('Ballistic Control System II', 'online'), S('Ballistic Control System II', 'online'), S('Ballistic Control System II', 'online'), S('Drone Damage Amplifier II', 'online')];
+    const drones = [{ name: 'Hammerhead II', typeID: tid('Hammerhead II'), qty: 5, active: true }];
+    const cs = calcFitStats(ship, { ...EMPTY, high, low }, drones, null, {});
+    const minus = (i) => calcFitStats(ship, { ...EMPTY, high, low: low.filter((_, j) => j !== i) }, drones, null, {}).totalDps.total;
+    const w = (i) => cs.fittedItems.get(low[i].id)._dpsWithout();
+    check('rigtext', 'damage module DPS: with = the fit\'s total DPS', w(0).with, cs.totalDps.total, 1e-9);
+    check('rigtext', 'damage module DPS: a third BCS, against the fit with two', w(2).without, minus(2), 1e-9);
+    check('rigtext', 'damage module DPS: a DDA counts the drones', w(3).without, minus(3), 1e-9);
+    check('rigtext', 'damage module DPS: a DDA adds something', w(3).with - w(3).without > 1 ? 1 : 0, 1, 0);
+    check('rigtext', 'damage module DPS: BCS and DDA are damage modules, a launcher is not', [isDamageMod(low[0].typeID), isDamageMod(low[3].typeID), !isDamageMod(high[0].typeID)].every(Boolean) ? 1 : 0, 1, 0);
+  }
 
   const rigNode = REAL_MODULE_BROWSER.rigs.find(n => n.id === 3874);
   check('sync', 'browser: three sizes under Rigs', (rigNode?.children ?? []).map(c => c.mods.length).join('/'), '11/11/9');
