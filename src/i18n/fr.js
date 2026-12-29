@@ -1396,6 +1396,8 @@ export default {
   "Offline · saved modules are available; asset refresh requires a connection.": "Hors ligne · les modules enregistrés sont disponibles ; actualiser les biens nécessite une connexion.",
   "Offline · showing saved details. Contract availability may have changed.": "Hors ligne · détails enregistrés affichés. La disponibilité des contrats a pu changer.",
   "On this fit": "Sur ce fitting",
+  "Time to kill": "Temps pour détruire",
+  "Target HP": "PV de la cible",
   "Only available on Fuzzwork, which prices a whole batch in one request. ceve-market needs one request per item, so downloading everything from it is not practical.": "Disponible uniquement sur Fuzzwork, qui chiffre un lot entier en une seule requête. ceve-market demande une requête par objet, il n'est donc pas réaliste d'y tout télécharger.",
   "Only show what fits": "N'afficher que ce qui rentre",
   "Only show {label} at least as good as fitted": "N'afficher que les {label} au moins aussi bons que celui monté",

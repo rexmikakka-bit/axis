@@ -1325,6 +1325,8 @@ export default {
   "Offline · saved modules are available; asset refresh requires a connection.": "离线 · 已保存的装备可用；刷新资产需要网络连接。",
   "Offline · showing saved details. Contract availability may have changed.": "离线 · 显示已保存的详情。合同的可用性可能已变化。",
   "On this fit": "在此配置上",
+  "Time to kill": "击毁时间",
+  "Target HP": "目标HP",
   "Only available on Fuzzwork, which prices a whole batch in one request. ceve-market needs one request per item, so downloading everything from it is not practical.": "仅 Fuzzwork 可用，它一次请求即可为整批物品定价。ceve-market 每个物品需要一次请求，因此从那里下载全部价格并不现实。",
   "Only show what fits": "只显示能装上的",
   "Only show {label} at least as good as fitted": "只显示{label}不低于已装配的",

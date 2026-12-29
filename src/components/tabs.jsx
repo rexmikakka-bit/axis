@@ -1266,6 +1266,32 @@ function AmmoAdvisor({ship,slots,setSlots,drones,skills,opts,onPickTarget}){
   </>);
 }
 
+// The Firepower card's time-to-kill row. The target's HP is typed in (a "25k" or "1.2m" reads as you
+// would say it) and kept per device, since it is a statement about what you shoot, not about this fit.
+const TTK_HP_KEY="axis_ttk_hp";
+const parseHp=s=>{const m=String(s).trim().toLowerCase().replace(/,/g,"").match(/^(\d*\.?\d+)\s*([km]?)$/);return m?Number(m[1])*(m[2]==="k"?1e3:m[2]==="m"?1e6:1):null;};
+const fmtHp=n=>n>=1e6?`${+(n/1e6).toFixed(2)}m`:n>=1e3?`${+(n/1e3).toFixed(1)}k`:String(Math.round(n));
+function TimeToKill({dps}){
+  const[text,setText]=useState(()=>{try{return localStorage.getItem(TTK_HP_KEY)||"10k";}catch{return "10k";}});
+  const hp=parseHp(text);
+  const commit=()=>{if(hp>0){const s=fmtHp(hp);setText(s);try{localStorage.setItem(TTK_HP_KEY,s);}catch{/* private mode */}}};
+  const s=hp>0?hp/dps:null;
+  // Rounded once, up front, so 119.6 s reads "2m 0s" rather than "1m 60s".
+  const r=s==null?null:s<10?Math.round(s*10)/10:s<3600?Math.round(s):Math.round(s/60)*60;
+  const dur=r==null?"—":r<10?`${r.toFixed(1)}s`:r<60?`${r}s`:r<3600?`${Math.floor(r/60)}m ${r%60}s`:`${Math.floor(r/3600)}h ${Math.floor(r%3600/60)}m`;
+  return(
+    <div style={{padding:"5px 12px",background:`${C.surfaceAlt}88`,display:"flex",alignItems:"center",gap:8,fontSize:10,borderBottom:`1px solid ${C.border}`}}>
+      <span style={{color:C.textMute,flex:1}}>{t("Time to kill")}</span>
+      <input value={text} onChange={e=>setText(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();}}
+        inputMode="decimal" aria-label={t("Target HP")} title={t("Target HP")}
+        style={{width:52,padding:"2px 5px",fontSize:11,fontWeight:700,textAlign:"right",color:hp>0?C.text:C.danger,background:C.surface,
+                border:`1px solid ${C.border}`,borderRadius:5,fontFamily:"inherit",fontVariantNumeric:"tabular-nums"}}/>
+      <span style={{color:C.textMute}}>HP</span>
+      <span style={{color:C.text,fontWeight:700,minWidth:44,textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{dur}</span>
+    </div>
+  );
+}
+
 // ═══ STATS TAB ══════════════════════════════════════════════════
 // The Targeting and Misc rows that are about locking, as opposed to moving and carrying.
 const SENSOR_ROWS=new Set(["targets","lockrange","scanres","sensor","dronerange"]);
@@ -1837,6 +1863,11 @@ function StatsTab({ship,slots,setSlots,skills,implants,boosters,drones,fighters,
           <span style={{color:C.textMute}}>{t("Spool-up time")}</span>
           <span style={{color:C.text,fontWeight:700}}>{fmtF(cs.weaponSpoolTimeS)}s</span>
         </div>}
+        {/* Time to kill, against the DPS beside it: a target profile supplies the resists (raw DPS
+            without one), and the HP is the one thing no profile knows, so it is typed here and
+            remembered. Raw HP, all three layers together. A straight HP / DPS: no volley rounding, no
+            spool-up, no reps on the target. */}
+        {(_tDps.total??0)>0&&<TimeToKill dps={_tDps.total}/>}
         {/* With the clip selected this row spends itself on a damage split that is nearly always a
             single colour, since a rapid launcher rack carries one ammo type. The clip's cost is the
             more useful thing to put there: how long it takes to land, and the silence that follows. */}
