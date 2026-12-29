@@ -442,7 +442,8 @@ const DMG_COLORS={
 };
 // The three HP layers, as the fit snapshot card's EHP bar colours them (the reasoning is there).
 // Theme-independent: the card is exported as an image and has to read the same everywhere.
-export const LAYER_COLORS={shield:"#0a9fe0",armor:"#0b9b52",hull:"#6d7f99"};
+// Armor is the amber Stats › Recharge Rates gives armor rep (the dark theme's C.warning), on Owen's ask.
+export const LAYER_COLORS={shield:"#0a9fe0",armor:"#f59e0b",hull:"#6d7f99"};
 // Falls back to dark rather than indexing straight in: this is read on every damage-profile render,
 // and a theme whose author forgot this table would otherwise take the whole app down instead of
 // showing four slightly-off colours.

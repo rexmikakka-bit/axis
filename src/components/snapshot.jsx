@@ -374,9 +374,9 @@ function FitCard({ cardRef, fitName, shipName, shipTypeID, shipFaction, shipClas
   // sat 43 degrees apart at nearly the same lightness and read as one band, and hull was dark enough to
   // vanish into its own track. Same reasoning theme.js records for the module state colours.
   // Shield stays CYAN rather than blue so it does not read as the em segment in the DPS bar beside it,
-  // and armor stays green because no damage type is green; hull is neutral, which is also what it is.
-  // Deepened and saturated on Owen's ask: the lighter pastel set, the armor green above all,
-  // washed out against the panel.
+  // and hull is neutral, which is also what it is. Deepened and saturated on Owen's ask: the lighter
+  // pastel set washed out against the panel. Armor was green ("no damage type is green") until Owen
+  // asked for the amber the Stats tab gives armor rep instead.
   // (lib/core.js LAYER_COLORS, shared with the fit toolbar's EHP readout.)
   const layerColor = LAYER_COLORS;
   const activeDrones = (drones ?? []).filter((d) => d?.name);
