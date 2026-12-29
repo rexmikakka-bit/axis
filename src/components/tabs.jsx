@@ -215,6 +215,9 @@ function heroFigures(cs,profile,price){
   const pool=cs[`${best.layer}HP`]??0, cycle=cs.repCycleHP?.[best.layer]??0;
   return{
     cap:{text:cs.capStable==null?"—":cs.capStable?`${Math.round((cs.capLevel??1)*100)}%`:dur,
+         // Net GJ/s at peak regen, the Stats Capacitor card's figure, in the strip's "/max" style.
+         // A bare number, GJ/s understood (Owen's call: the unit cost the room the figure needed).
+         sub:cs.capStable==null?null:`${(cs.capDelta??0)>=0?"+":"−"}${fmtHero(Math.abs(cs.capDelta??0))}`,
          title:cs.capStable?t("Stable at {pct}%",{pct:((cs.capLevel??1)*100).toFixed(1)}):t("Unstable - depleted in {dur}",{dur}),
          // An unstable fit drains to nothing, so its bar is the empty track under the time.
          bar:{track:`${capColor}59`,segs:[{pct:cs.capStable?Math.min(100,(cs.capLevel??1)*100):0,color:capColor}]}},
@@ -238,12 +241,14 @@ function HeroReadout({cs,dmgProfile,priceArgs}){
   return <>
     <div onClick={()=>setPicking(true)} title={f.title} className="no-select"
          style={{flex:1,minWidth:0,display:"flex",justifyContent:"center",cursor:"pointer"}}>
-      <div style={{width:112,maxWidth:"100%"}}>
+      <div style={{width:132,maxWidth:"100%"}}>
         <div style={{display:"flex",alignItems:"baseline",gap:4,whiteSpace:"nowrap",lineHeight:1.15,marginBottom:3}}>
-          <span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",fontSize:9,fontWeight:700,color:C.textMute,letterSpacing:.4,textTransform:"uppercase"}}>{stat==="cap"?"Cap":HERO_NAME[stat]()}</span>
+          <span style={{minWidth:0,flexShrink:f.sub?0:1,overflow:"hidden",textOverflow:"ellipsis",fontSize:9,fontWeight:700,color:C.textMute,letterSpacing:.4,textTransform:"uppercase"}}>{stat==="cap"?"Cap":HERO_NAME[stat]()}</span>
           <span style={{flexShrink:0,fontSize:12,fontWeight:700,fontVariantNumeric:"tabular-nums",color:C.text}}>
             {f.text}{f.unit&&<span style={{fontSize:9,fontWeight:600,color:C.textMute,marginLeft:2}}>{f.unit}</span>}
           </span>
+          {/* The PG/CPU "/max" text: 10px textMid. Gives way first when the row is narrow. */}
+          {f.sub&&<span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",fontSize:10,color:C.textMid,fontVariantNumeric:"tabular-nums"}}>{f.sub}</span>}
           <span style={{flexShrink:0,marginLeft:"auto",fontSize:8,color:C.textMute}}>&#9662;</span>
         </div>
         {/* No bar still keeps its height, so the figure sits where every other one does. */}
