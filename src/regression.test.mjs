@@ -9377,6 +9377,13 @@ Nanofiber Internal Structure II
     // Variations: a swap across a group is measured as the swap would land, both slots at once.
     const swapped = calcFitStats(ship, { ...EMPTY, high, low: [S('Ballistic Control System I', 'online'), S('Ballistic Control System I', 'online'), low[2], low[3]] }, drones, null, {});
     check('rigtext', 'variations: swapping a BCS group to T1 = the fit with T1 BCSs', cs._swapStats([low[0].id, low[1].id], { typeID: tid('Ballistic Control System I'), name: 'Ballistic Control System I' }).dps, swapped.totalDps.total, 1e-9);
+    // Unpenalised: the other BCSs offlined, so each of the three is worth what the first one is.
+    const al = (i) => cs.fittedItems.get(low[i].id)._alone();
+    const only = (keep) => calcFitStats(ship, { ...EMPTY, high, low: keep }, drones, null, {}).totalDps.total;
+    check('rigtext', 'unpenalised DPS: with = one BCS and the DDA', al(2).with.dps, only([low[2], low[3]]), 1e-9);
+    check('rigtext', 'unpenalised DPS: without = the DDA alone', al(2).without.dps, only([low[3]]), 1e-9);
+    check('rigtext', 'unpenalised DPS: the third BCS is worth the first', al(2).with.dps - al(2).without.dps, al(0).with.dps - al(0).without.dps, 1e-9);
+    check('rigtext', 'unpenalised DPS: more than its marginal worth', (al(2).with.dps - al(2).without.dps) > (w(2).with - w(2).without) ? 1 : 0, 1, 0);
     check('rigtext', 'damage module DPS: a BCS adds no EHP', cs.fittedItems.get(low[0].id)._without().with.ehp - cs.fittedItems.get(low[0].id)._without().without.ehp, 0, 0);
   }
   // The pilot sheet's training time (lib/train-time.js), against EVE's published skill-point table.

@@ -249,7 +249,7 @@ function HeroReadout({cs,dmgProfile,priceArgs}){
           </span>
           {/* The PG/CPU "/max" text: 10px textMid. Gives way first when the row is narrow. */}
           {f.sub&&<span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",fontSize:10,color:C.textMid,fontVariantNumeric:"tabular-nums"}}>{f.sub}</span>}
-          <span style={{flexShrink:0,marginLeft:"auto",fontSize:8,color:C.textMute}}>&#9662;</span>
+          <span style={{flexShrink:0,marginLeft:"auto",fontSize:16,lineHeight:0.6,color:C.textMute}}>&#9662;</span>
         </div>
         {/* No bar still keeps its height, so the figure sits where every other one does. */}
         <div style={{height:4,display:"flex",background:f.bar?.track??"transparent",borderRadius:99,overflow:"hidden"}}>

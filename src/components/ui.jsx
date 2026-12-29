@@ -38,7 +38,7 @@ import { useSwipeBack } from "../lib/use-swipe-back.js";
 import { t } from "../lib/i18n.js";
 import { parseItemLink, resolveItemLink } from "../lib/abyssal-paste.js";
 import { synchronizerBonuses } from "../lib/synchronizer.js";
-import { itemBonuses, rigLine } from "../lib/rig-bonuses.js";
+import { itemBonuses, rigLine, isDamageMod } from "../lib/rig-bonuses.js";
 let _typeDescsCache = null;
 function useTypeDescriptions() {
   const [descs, setDescs] = useState(null);
@@ -1444,11 +1444,30 @@ function FitImpact({eng}) {
   );
 }
 
-function RigBonuses({rig, attrs, eng}) {
+// A fitted damage module heads its Bonuses with what it adds to total DPS, unpenalised (calc.js
+// item._alone): its own multipliers' worth on this fit, before the others of its kind stack against it.
+function DamageModGain({eng}) {
+  const [d, setD] = useState(null);
+  useEffect(() => { setD(null); if (!eng?._alone) return; const id = setTimeout(() => setD(eng._alone()), 0); return () => clearTimeout(id); }, [eng]);
+  const gain = d && d.with.dps > 0 ? d.with.dps - d.without.dps : null;
+  if (gain == null) return null;
+  const dps = FIT_STATS[0];
+  return (
+    <div style={{display:'flex',gap:6,padding:'2px 0'}}>
+      <span style={{fontSize:12,fontWeight:700,color:C.rig,flexShrink:0,fontVariantNumeric:'tabular-nums'}}>
+        +{dps.fmt(gain)}{d.without.dps > 0 ? ` (+${(gain / d.without.dps * 100).toFixed(1)}%)` : ''}
+      </span>
+      <span style={{fontSize:12,color:C.textMid}}>{dps.label()}</span>
+    </div>
+  );
+}
+
+function RigBonuses({rig, attrs, eng, damageMod}) {
   const val = (k) => eng ? eng.get(k) : attrs[k];
-  const Group = ({label, rows, color}) => rows.length > 0 && (
+  const Group = ({label, rows, color, lead}) => (rows.length > 0 || lead) && (
     <div style={{marginBottom:8}}>
       <div style={{fontSize:10,fontWeight:700,color:C.textMute,textTransform:'uppercase',letterSpacing:.5,marginBottom:4}}>{label}</div>
+      {lead}
       {rows.map((r, i) => (
         <div key={i} style={{display:'flex',gap:6,padding:'2px 0'}}>
           <span style={{fontSize:12,fontWeight:700,color,flexShrink:0,fontVariantNumeric:'tabular-nums'}}>{rigLine(r, val(r.attr))}</span>
@@ -1459,7 +1478,7 @@ function RigBonuses({rig, attrs, eng}) {
   );
   return (
     <div style={{marginBottom:12}}>
-      <Group label={t("Bonuses")} rows={rig.bonuses} color={C.rig}/>
+      <Group label={t("Bonuses")} rows={rig.bonuses} color={C.rig} lead={damageMod && eng ? <DamageModGain eng={eng}/> : null}/>
       <Group label={t("Drawbacks")} rows={rig.drawbacks} color={C.danger}/>
     </div>
   );
@@ -1668,8 +1687,10 @@ function ItemInfoPanel({typeID, item, mutaplasmid, overrides,baseOverrides, roll
         </div>
       )}
       {sync && <SynchronizerBonuses sync={sync} attrs={attrs} eng={eng}/>}
-      <FitImpact eng={eng}/>
-      {rig && <RigBonuses rig={rig} attrs={attrs} eng={eng}/>}
+      {/* A damage module says it once, in its Bonuses, unpenalised; everything else gets the
+          marginal "On this fit" list. */}
+      {!isDamageMod(typeID) && <FitImpact eng={eng}/>}
+      {rig && <RigBonuses rig={rig} attrs={attrs} eng={eng} damageMod={isDamageMod(typeID)}/>}
       {/* Base resistances — right under Required Skills, same slot on every item that has them,
           rather than wherever Shield happened to fall in the attribute section order. */}
       {resistLayers.length > 0 && (

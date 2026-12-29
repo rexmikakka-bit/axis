@@ -2095,6 +2095,18 @@ function attachVariants(cs, [ship, slots, drones, skills, opts]) {
       }
       return memo;
     };
+    // Its UNPENALISED worth: the same comparison with every other module of its group offlined, so
+    // it is the only one stacking. What a damage module's info tab quotes as its DPS gain.
+    let aloneMemo;
+    item._alone = () => {
+      if (aloneMemo === undefined) {
+        const peers = new Set([...cs.fittedItems].filter(([pid, p]) => pid !== id && p.groupName === item.groupName).map(([pid]) => pid));
+        const on = cs._variant(s => peers.has(s?.id) ? { ...s, state: 'offline' } : s);
+        const off = cs._variant(s => peers.has(s?.id) || s?.id === id ? { ...s, state: 'offline' } : s);
+        aloneMemo = { with: headlineStats(on, opts.damageProfile), without: headlineStats(off, opts.damageProfile) };
+      }
+      return aloneMemo;
+    };
   }
 }
 
