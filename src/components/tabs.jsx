@@ -614,6 +614,21 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,se
               <span style={{fontSize:12,lineHeight:1}}>&#8631;</span>{t("Redo")}
             </button>
           </div>
+          {/* Cap stability, in the row's free middle so the strip grows no taller. The fit tab's own
+              stats rather than the strip's: those carry projected neuts, which are half of the answer.
+              Stable reads as the level it settles at, unstable as how long it lasts — the same two
+              numbers the Stats page's Capacitor header shows. */}
+          {_cs.capStable!=null&&(()=>{
+            const s=Math.round(_cs.capTime??0),m=Math.floor(s/60);
+            const dur=s<60?`${s}s`:m<60?`${m}m ${s%60}s`:`${Math.floor(m/60)}h ${m%60}m`;
+            return <div title={_cs.capStable?t("Stable at {pct}%",{pct:((_cs.capLevel??1)*100).toFixed(1)}):t("Unstable - depleted in {dur}",{dur})}
+                     style={{flex:1,minWidth:0,display:"flex",justifyContent:"center",alignItems:"baseline",gap:4,whiteSpace:"nowrap",lineHeight:1.15}}>
+              <span style={{fontSize:9,fontWeight:700,color:C.textMute,letterSpacing:.4,textTransform:"uppercase"}}>Cap</span>
+              <span style={{fontSize:12,fontWeight:700,fontVariantNumeric:"tabular-nums",color:_cs.capStable?C.success:C.danger}}>
+                {_cs.capStable?`${Math.round((_cs.capLevel??1)*100)}%`:dur}
+              </span>
+            </div>;
+          })()}
           <button onClick={()=>setGrouped(g=>!g)} style={{padding:"3px 10px",borderRadius:6,fontSize:10,fontWeight:700,background:grouped?C.accentLight:"none",border:`1px solid ${grouped?C.accentBorder:C.border}`,color:grouped?C.accent:C.textMute,cursor:"pointer"}}>{grouped?t("Grouped"):t("Ungrouped")}</button>
         </div>
       </ResourceStrip>}
