@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
 import { C, onLight, glyphFilter } from "../theme.js";
 import { eveIcon } from "../lib/icons.js";
 import { TYPES, tidByName, calcFitStats, computeFitCostRatios, peakRegen, PEAK_REGEN_AT_PCT, isT3Cruiser, t3cSlotLayout } from "../calc.js";
-import { DMG, DOUBLE_TAP_MS, STATE_COLORS, STATE_GLOW, STATE_LABELS, cargoVolume, computeDisplayRows, fmtN, gestureTarget, haptic, slotIcons, validStatesFor, canLoadCharge, loadedChargeCount } from "../lib/core.js";
+import { DMG, DOUBLE_TAP_MS, STATE_COLORS, STATE_GLOW, STATE_LABELS, cargoVolume, computeDisplayRows, fmtN, gestureTarget, haptic, holdProps, consumeHold, slotIcons, validStatesFor, canLoadCharge, loadedChargeCount } from "../lib/core.js";
 import { metaOf, META_COLORS } from "../lib/meta.js";
 import { weaponRacks, rankAmmo } from "../lib/ammo-compare.js";
 import { moduleGestureHistory } from '../lib/module-gesture.js';
@@ -71,7 +71,7 @@ function strengthTip(e){
   return tip;
 }
 
-import { ModuleBrowserSheet, ModuleMenu, ResourceStrip, SubsystemPickerSheet, DamageProfileSheet, TargetProfileSheet, ItemDetailSheet, InfoButton, resourceColor } from "./ui.jsx";
+import { BottomSheet, ModuleBrowserSheet, ModuleMenu, ResourceStrip, SubsystemPickerSheet, DamageProfileSheet, TargetProfileSheet, ItemDetailSheet, InfoButton, resourceColor } from "./ui.jsx";
 import { fetchPrices, priceAsOf, MARKET_HUBS } from "../prices.js";
 
 // The editing rules (group ceilings, orphan reabsorption, grouped-rack updates and removals) live in
@@ -488,6 +488,24 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,se
     });
     setModuleMenu(null);
   };
+  // Holding an empty slot offers the nearest module ABOVE it in the rack: fit a copy into this slot,
+  // or into every empty slot the hull has room for. A copy of the slot, like duplicateMod, and clamped
+  // by the same duplicateRoom, so neither can build a fit EVE would refuse.
+  const [fillOffer,setFillOffer]=useState(null);
+  const emptyHold=useRef(null);
+  const offerFill=(secKey,emptyId)=>{
+    const sec=slots[secKey]??[];
+    const at=sec.findIndex(m=>m.id===emptyId);
+    const src=sec.slice(0,Math.max(0,at)).reverse().find(m=>m.type!=="empty"&&m.typeID&&!m.orphan);
+    if(!src||duplicateRoom(secKey,src)<1){haptic("warning");return;}
+    haptic("medium");
+    setFillOffer({secKey,emptyId,src,room:duplicateRoom(secKey,src)});
+  };
+  const fillHere=({secKey,emptyId,src})=>{
+    if(duplicateRoom(secKey,src)<1)return;
+    const clone={...src};delete clone.id;delete clone.orphan;
+    setSlots(prev=>enforceGroupLimit({...prev,[secKey]:(prev[secKey]??[]).map(m=>m.id===emptyId&&m.type==="empty"?{...m,...clone}:m)},_cs.groupLimits,src.id));
+  };
   // `cur`: the fit as of the LAST add, not as of the last render (slotsRef). Double-clicking a module
   // in the desktop Browser six times fast is three adds before the Fitting window re-renders, and
   // each read the same render's "first empty slot" and hardpoint counts, so every add after the first
@@ -710,7 +728,8 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,se
             </div>
             {rows.map((row,rowIdx)=>{
               if(row.type==="empty")return(
-                <div key={row.id} ref={el=>{rowRefs.current[sec.key+":"+rowIdx]=el;}} onClick={()=>setEmptySlot({secKey:sec.key,id:row.id})} style={dense
+                <div key={row.id} ref={el=>{rowRefs.current[sec.key+":"+rowIdx]=el;}} {...holdProps(emptyHold,()=>offerFill(sec.key,row.id))}
+                  onClick={()=>{if(!consumeHold(emptyHold))setEmptySlot({secKey:sec.key,id:row.id});}} className="no-select" style={dense
                   ?{display:"flex",alignItems:"center",gap:8,padding:"2px 12px",background:C.surface,borderBottom:`1px solid ${C.border}99`,cursor:"pointer",minHeight:24}
                   :{display:"flex",alignItems:"center",gap:10,padding:"9px 12px",borderRadius:8,marginBottom:4,background:C.surface,border:`1px dashed ${C.borderStrong}`,cursor:"pointer"}}>
                   <div style={{width:dense?18:30,height:dense?18:30,borderRadius:dense?4:7,background:C.surfaceAlt,border:`1px dashed ${C.borderStrong}`,display:"flex",alignItems:"center",justifyContent:"center"}}><span style={{color:C.borderStrong,fontSize:dense?13:20}}>+</span></div>
@@ -952,13 +971,25 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,se
           </div>);
         })}
       </div>}
-      {menuMod&&<ModuleMenu key={`${moduleMenu.modId}:${moduleMenu.tab??""}`} {...(MenuFrame?{Frame:MenuFrame,initialTab:moduleMenu.tab??"state"}:{})} mod={menuMod} groupCount={menuRow?.count??1} onClose={()=>setModuleMenu(null)} onUpdateMod={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u)} onUpdateModLive={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u,true)} onReplaceMod={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u,false,true,menuRow?.groupIds)} onRemove={()=>removeMod(moduleMenu.secKey,moduleMenu.modId,menuRow?.groupIds)} onMoveToCargo={moveToCargo&&moduleMenu.secKey!=="subsystems"?()=>moveToCargo(moduleMenu.secKey,moduleMenu.modId,menuRow?.groupIds):null} onDuplicate={duplicateRoom(moduleMenu.secKey,menuMod)>0?n=>duplicateMod(moduleMenu.secKey,menuMod,n):null} fillCount={hardpointRoom(moduleMenu.secKey,menuMod)} onFillHardpoints={()=>fillHardpoints(moduleMenu.secKey,menuMod)} resourceHeadroom={resourceHeadroom} engineItem={_cs.fittedItems?.get(moduleMenu.modId)} fitStats={_cs} swapIds={menuRow?.groupIds??[moduleMenu.modId]} chargeStats={_cs.fittedChargeStats?.get(moduleMenu.modId)} usedAbyssalIds={fittedAbyssalIds(slots,menuMod.id)}/>}
+      {menuMod&&<ModuleMenu key={`${moduleMenu.modId}:${moduleMenu.tab??""}`} {...(MenuFrame?{Frame:MenuFrame,initialTab:moduleMenu.tab??"state"}:{})} mod={menuMod} groupCount={menuRow?.count??1} onClose={()=>setModuleMenu(null)} onUpdateMod={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u)} onUpdateModLive={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u,true)} onReplaceMod={u=>updateMod(moduleMenu.secKey,moduleMenu.modId,u,false,true,menuRow?.groupIds)} onRemove={()=>removeMod(moduleMenu.secKey,moduleMenu.modId,menuRow?.groupIds)} onMoveToCargo={moveToCargo&&moduleMenu.secKey!=="subsystems"?()=>moveToCargo(moduleMenu.secKey,moduleMenu.modId,menuRow?.groupIds):null} onDuplicate={duplicateRoom(moduleMenu.secKey,menuMod)>0?n=>duplicateMod(moduleMenu.secKey,menuMod,n):null} duplicateCount={duplicateRoom(moduleMenu.secKey,menuMod)} fillCount={hardpointRoom(moduleMenu.secKey,menuMod)} onFillHardpoints={()=>fillHardpoints(moduleMenu.secKey,menuMod)} resourceHeadroom={resourceHeadroom} engineItem={_cs.fittedItems?.get(moduleMenu.modId)} fitStats={_cs} swapIds={menuRow?.groupIds??[moduleMenu.modId]} chargeStats={_cs.fittedChargeStats?.get(moduleMenu.modId)} usedAbyssalIds={fittedAbyssalIds(slots,menuMod.id)}/>}
       {/* The single subsystem menu: description AND the rest of the family, with the Variations tab
           doing the swapping that used to need a separate picker. */}
       {subInfo&&<ItemDetailSheet typeID={subInfo.typeID} name={subInfo.name}
         onSwap={v=>swapSubsystem(subInfo.slotId,{name:v.name,typeID:v.typeID})}
         item={_cs.fittedItems?.get(subInfo.slotId)}
         onClose={()=>setSubInfo(null)}/>}
+      {/* Held empty slot: the module above it, offered here or across the rack. Buttons styled as
+          the module menu's Duplicate, since this is the same copy. */}
+      {fillOffer&&<BottomSheet title={fillOffer.src.name} height="auto" onClose={()=>setFillOffer(null)}>
+        <div style={{padding:"12px 14px 16px"}}>
+          {[[t("Fit Here"),()=>fillHere(fillOffer),true],
+            [t("Duplicate to All Empty Slots (+{n})",{n:fillOffer.room}),()=>duplicateMod(fillOffer.secKey,fillOffer.src,fillOffer.room),fillOffer.room>1]]
+            .filter(([,,on])=>on).map(([label,run])=>(
+            <button key={label} onClick={()=>{haptic("medium");run();setFillOffer(null);}}
+              style={{width:"100%",marginBottom:10,padding:"11px 0",background:C.accentLight,border:`1px solid ${C.accentBorder}`,borderRadius:8,color:C.accent,fontSize:13,fontWeight:700,cursor:"pointer"}}>{label}</button>
+          ))}
+        </div>
+      </BottomSheet>}
       {emptySlot&&emptySlot.secKey==="subsystems"&&(
         <SubsystemPickerSheet ship={ship} slotId={emptySlot.id}
           current={(slots.subsystems??[]).find(s=>s.id===emptySlot.id)}

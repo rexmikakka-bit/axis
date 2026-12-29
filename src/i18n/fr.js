@@ -237,6 +237,8 @@ export default {
   "Drone range": "Portée des drones",
   "Drones": "Drones",
   "Duplicate to Next Empty Slot": "Dupliquer vers le prochain emplacement libre",
+  "Duplicate to All Empty Slots (+{n})": "Dupliquer vers tous les emplacements libres (+{n})",
+  "Fit Here": "Équiper ici",
   "ECM strength": "Puissance ECM",
   "ECM: combined strength": "ECM : puissance combinée",
   "EHP": "EHP",

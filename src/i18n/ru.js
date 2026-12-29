@@ -231,6 +231,8 @@ export default {
   "Drone range": "Дальность дронов",
   "Drones": "Дроны",
   "Duplicate to Next Empty Slot": "Продублировать в следующий пустой слот",
+  "Duplicate to All Empty Slots (+{n})": "Продублировать во все пустые слоты (+{n})",
+  "Fit Here": "Установить сюда",
   "ECM strength": "Сила ECM",
   "ECM: combined strength": "ECM: суммарная сила",
   "EHP": "EHP",

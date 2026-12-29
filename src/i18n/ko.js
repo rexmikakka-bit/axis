@@ -229,6 +229,8 @@ export default {
   "Drone range": "드론 사거리",
   "Drones": "드론",
   "Duplicate to Next Empty Slot": "다음 빈 슬롯에 복제",
+  "Duplicate to All Empty Slots (+{n})": "모든 빈 슬롯에 복제 (+{n})",
+  "Fit Here": "여기에 장착",
   "ECM strength": "ECM 강도",
   "ECM: combined strength": "ECM: 합산 강도",
   "EHP": "EHP",

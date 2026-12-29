@@ -230,6 +230,8 @@ export default {
   "Drone range": "ドローン射程",
   "Drones": "ドローン",
   "Duplicate to Next Empty Slot": "次の空きスロットに複製",
+  "Duplicate to All Empty Slots (+{n})": "すべての空きスロットに複製 (+{n})",
+  "Fit Here": "ここに装着",
   "ECM strength": "ECM 強度",
   "ECM: combined strength": "ECM: 合計強度",
   "EHP": "EHP",

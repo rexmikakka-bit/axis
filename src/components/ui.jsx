@@ -25,7 +25,7 @@ import { DAMAGE_PROFILES } from "../data/damage-profiles.js";
 import { TARGET_PROFILES } from "../data/target-profiles.js";
 import mutaplasmidData from "../data/mutaplasmids.json";
 import { TYPES, tidByName, calcFitStats, subsystemsForHull , usesTurretHardpoint, usesLauncherHardpoint, REACTIVE_HARDENER_GROUPS } from "../calc.js";
-import { DMG, DMG_COLOR, DOUBLE_TAP_MS, MUTA_BY_NAME, MUTA_BY_TYPE, OFF_MARKET_MODULES, REAL_MODULE_BROWSER, REAL_STRUCTURE_MODULE_BROWSER, STATE_COLORS, STATE_GLOW, STATE_LABELS, getCompatibleCharges, groupChargesForBrowser, haptic, moduleByName, moduleTakesCharges, moduleVariations, shipTraits, validStatesFor, variantsOf, mutaAttrRanges, snapToBase, parseEFT, readClipboardText, fitCostRatioOf, fitCostFits, variantCostFits, canLoadCharge } from "../lib/core.js";
+import { DMG, DMG_COLOR, DOUBLE_TAP_MS, MUTA_BY_NAME, MUTA_BY_TYPE, OFF_MARKET_MODULES, REAL_MODULE_BROWSER, REAL_STRUCTURE_MODULE_BROWSER, STATE_COLORS, STATE_GLOW, STATE_LABELS, getCompatibleCharges, groupChargesForBrowser, haptic, holdProps, consumeHold, moduleByName, moduleTakesCharges, moduleVariations, shipTraits, validStatesFor, variantsOf, mutaAttrRanges, snapToBase, parseEFT, readClipboardText, fitCostRatioOf, fitCostFits, variantCostFits, canLoadCharge } from "../lib/core.js";
 import { jargonSearch } from "../lib/jargon.js";
 import { fmtResource, fmtPriceAge, fmtMarginPct } from "../lib/fmt.js";
 import { fetchPrices, priceAsOf } from "../prices.js";
@@ -2856,7 +2856,8 @@ function MutaplasmidEditor({mod,onUpdateMod}){
 // Desktop only: `tab` makes the tab CONTROLLED and `bare` drops the tab row and the 60vh scroll cap, so a
 // desktop window can host one tab of this menu under its own tab bar; `onShowInfo(typeID)` sends a
 // charge's info button to the caller instead of a sheet. The phone passes none of the three.
-function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onReplaceMod,onRemove,onMoveToCargo,onDuplicate,onFillHardpoints,fillCount=0,resourceHeadroom,engineItem,chargeStats,usedAbyssalIds,Frame=BottomSheet,initialTab="state",tab:tabProp,bare=false,onShowInfo,fitStats,swapIds}){
+function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onReplaceMod,onRemove,onMoveToCargo,onDuplicate,onFillHardpoints,fillCount=0,resourceHeadroom,engineItem,chargeStats,usedAbyssalIds,Frame=BottomSheet,initialTab="state",tab:tabProp,bare=false,onShowInfo,fitStats,swapIds,duplicateCount=0}){
+  const dupHold=useRef(null),[dupAll,setDupAll]=useState(false);
   const _hasMuta=(MUTA_BY_TYPE[mod.typeID]??MUTA_BY_TYPE[String(mod.typeID)]??[]).length>0||mod.mutaplasmid;
   // What each variant would do to the fit's DPS and EHP (calc.js cs._swapStats), measured with the
   // exact patch the swap applies, across the whole group it would replace.
@@ -2977,7 +2978,11 @@ function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onRepl
               you tap the copy button until the rack looks right instead of counting empty slots in
               your head first. This sheet briefly grew a row of ×1 ×2 ×3 chips for that, and a rack
               with six slots free made it a wall of buttons for a choice nobody makes deliberately. */}
-          {onDuplicate&&<button onClick={()=>{onDuplicate(1);onClose();}} style={{width:"100%",marginBottom:10,padding:"11px 0",background:C.accentLight,border:`1px solid ${C.accentBorder}`,borderRadius:8,color:C.accent,fontSize:13,fontWeight:700,cursor:"pointer"}}>{t("Duplicate to Next Empty Slot")}</button>}
+          {/* Held, it offers the whole rack instead: a second button under it, so the bulk copy is
+              always a deliberate second tap rather than something a long press does by itself. */}
+          {onDuplicate&&<button {...holdProps(dupHold,()=>{if(duplicateCount>1){haptic("medium");setDupAll(true);}else haptic("warning");})}
+            onClick={()=>{if(consumeHold(dupHold))return;onDuplicate(1);onClose();}} className="no-select" style={{width:"100%",marginBottom:10,padding:"11px 0",background:C.accentLight,border:`1px solid ${C.accentBorder}`,borderRadius:8,color:C.accent,fontSize:13,fontWeight:700,cursor:"pointer"}}>{t("Duplicate to Next Empty Slot")}</button>}
+          {onDuplicate&&dupAll&&duplicateCount>1&&<button onClick={()=>{haptic("medium");onDuplicate(duplicateCount);onClose();}} className="no-select" style={{width:"100%",marginBottom:10,padding:"11px 0",background:C.accent,border:`1px solid ${C.accent}`,borderRadius:8,color:"#fff",fontSize:13,fontWeight:700,cursor:"pointer"}}>{t("Duplicate to All Empty Slots (+{n})",{n:duplicateCount})}</button>}
           {/* A grouped rack (identical turrets/launchers, shown as one "Nx" row) removes ALL of its
               members here — matching the state dot and unload-charge button on the same row, which
               already act on the whole group. The label says so, since a "Remove Module" that quietly

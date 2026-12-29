@@ -240,6 +240,8 @@ export default {
   "Drone range": "Drohnenreichweite",
   "Drones": "Drohnen",
   "Duplicate to Next Empty Slot": "In den nächsten freien Slot duplizieren",
+  "Duplicate to All Empty Slots (+{n})": "In alle freien Slots duplizieren (+{n})",
+  "Fit Here": "Hier anbringen",
   "ECM strength": "ECM-Stärke",
   "ECM: combined strength": "ECM: kombinierte Stärke",
   "EHP": "EHP",

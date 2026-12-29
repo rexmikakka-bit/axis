@@ -228,6 +228,8 @@ export default {
   "Drone range": "无人机作用距离",
   "Drones": "无人机",
   "Duplicate to Next Empty Slot": "复制到下一个空槽位",
+  "Duplicate to All Empty Slots (+{n})": "复制到所有空槽位 (+{n})",
+  "Fit Here": "装配到此处",
   "ECM strength": "ECM 强度",
   "ECM: combined strength": "ECM：合计强度",
   "EHP": "EHP",
