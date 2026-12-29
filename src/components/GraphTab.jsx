@@ -4,7 +4,7 @@ import { haptic } from "../lib/core.js";
 import { useScrollMemory } from "../lib/use-scroll-memory.js";
 import { DAMAGE_PROFILES } from "../data/damage-profiles.js";
 import { FitPickerSheet } from "./effects.jsx";
-import { targetFitProfile, stackedOnTop, killSeconds } from "../lib/graph-target.js";
+import { targetFitProfile, stackedOnTop, killSeconds, tankEhp } from "../lib/graph-target.js";
 import { t } from "../lib/i18n.js";
 import {
   TYPES, tidByName, calcFitStats, computeProjectedReps,
@@ -1145,9 +1145,9 @@ function interpCurveAt(pts,xVal,col=1){
 
 // Time to kill, under the Damage graph, at its headline DPS: the curve's value at the cursor, so range and
 // application count. A target fit brings its own HP and its own resists, layer by layer (killSeconds),
-// in place of the Stats › Firepower profile; otherwise the HP is typed here and remembered, and the
-// DPS is already the one after that profile's resists. A straight HP / DPS either way: no volley
-// rounding, no reps on the target.
+// in place of the Stats › Firepower profile, and reads as its EHP against your damage mix (tankEhp):
+// the pool the time is spent on. Otherwise raw HP is typed here and remembered, and the DPS is already
+// the one after that profile's resists. A straight HP / DPS either way: no volley rounding, no reps.
 const TTK_HP_KEY="axis_ttk_hp";
 const parseHp=s=>{const m=String(s).trim().toLowerCase().replace(/,/g,"").match(/^(\d*\.?\d+)\s*([km]?)$/);return m?Number(m[1])*(m[2]==="k"?1e3:m[2]==="m"?1e6:1):null;};
 const fmtHp=n=>n>=1e6?`${+(n/1e6).toFixed(2)}m`:n>=1e3?`${+(n/1e3).toFixed(1)}k`:String(Math.round(n));
@@ -1171,12 +1171,12 @@ function TimeToKill({dps,fitSeconds,fitHp,fitName,profileName}){
         {t("Time to kill")}{against&&<span> · {against}</span>}
       </span>
       {fitOn
-        ?<span title={t("Target HP")} style={{fontSize:11,fontWeight:700,color:C.textMid,fontVariantNumeric:"tabular-nums"}}>{fmtHp(fitHp)}</span>
+        ?<span style={{fontSize:11,fontWeight:700,color:C.textMid,fontVariantNumeric:"tabular-nums"}}>{fitHp!=null&&isFinite(fitHp)?fmtHp(fitHp):"—"}</span>
         :<input value={text} onChange={e=>setText(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();}}
           inputMode="decimal" aria-label={t("Target HP")} title={t("Target HP")}
           style={{width:52,padding:"2px 5px",fontSize:11,fontWeight:700,textAlign:"right",color:hp>0?C.text:C.danger,background:C.surfaceAlt,
                   border:`1px solid ${C.border}`,borderRadius:5,fontFamily:"inherit",fontVariantNumeric:"tabular-nums"}}/>}
-      <span style={{color:C.textMute}}>HP</span>
+      <span style={{color:C.textMute}}>{fitOn?"EHP":"HP"}</span>
       <span style={{color:C.text,fontSize:11,fontWeight:700,minWidth:48,textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{fmtKill(secs)}</span>
     </div>
   );
@@ -1570,7 +1570,7 @@ function GraphTab({ship,slots,skills,implants,boosters,drones,fighters,factorInR
       const preResist=weighted>0?displayVal*raw/weighted:0;
       const tgtOn=!!(tgtProfile?.r&&tgtProfile.r.some(v=>v>0.001));
       return <TimeToKill dps={displayVal}
-        fitHp={tank?tank.reduce((a,l)=>a+l.hp,0):null} fitName={tank?targetFit.name:null}
+        fitHp={tank?(tankEhp(cs.totalDps,tank)??Infinity):null} fitName={tank?targetFit.name:null}
         fitSeconds={tank?killSeconds(preResist,cs.totalDps,tank):null}
         profileName={tgtOn?tgtProfile.n:null}/>;
     })()}

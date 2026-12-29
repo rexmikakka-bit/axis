@@ -9431,7 +9431,8 @@ Nanofiber Internal Structure II
   }
   // The damage graph's time to kill against a target fit: each layer through its own resists.
   {
-    const { killSeconds } = await import('./lib/graph-target.js');
+    const { killSeconds, tankEhp } = await import('./lib/graph-target.js');
+    check('ttk', 'the EHP it shows: 1000/0.5 + 500 against EM', tankEhp({ em: 1, th: 0, kin: 0, exp: 0 }, [{ hp: 1000, res: { em: 50 } }, { hp: 500, res: {} }]), 2500, 1e-12);
     const tank = [{ hp: 1000, res: { em: 50, th: 50, kin: 50, exp: 50 } }, { hp: 500, res: {} }, { hp: 0, res: {} }];
     check('ttk', 'two layers at 100 EM DPS: 1000/50 + 500/100', killSeconds(100, { em: 1, th: 0, kin: 0, exp: 0 }, tank), 25, 1e-12);
     check('ttk', 'the split weights the resists', killSeconds(100, { em: 1, th: 1, kin: 0, exp: 0 }, [{ hp: 1000, res: { em: 0, th: 100 } }]), 20, 1e-12);

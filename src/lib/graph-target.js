@@ -164,17 +164,23 @@ export function targetFitProfile(shipName, fit, skills, sel = {}, ctx = {}) {
  * on the target. Null when nothing gets through.
  */
 export function killSeconds(dps, split, tank) {
+  const ehp = tankEhp(split, tank);
+  return dps > 0 && ehp != null ? ehp / dps : null;
+}
+
+/** That tank's EHP against the damage mix `split`: the HP the time to kill is spent on. */
+export function tankEhp(split, tank) {
   const types = ['em', 'th', 'kin', 'exp'];
   const sum = types.reduce((a, k) => a + (split?.[k] ?? 0), 0);
-  if (!(dps > 0) || !(sum > 0) || !tank?.length) return null;
-  let s = 0;
+  if (!(sum > 0) || !tank?.length) return null;
+  let ehp = 0;
   for (const { hp, res } of tank) {
     if (!(hp > 0)) continue;
-    const rate = dps * types.reduce((a, k) => a + (split[k] ?? 0) / sum * (1 - (res?.[k] ?? 0) / 100), 0);
-    if (!(rate > 0)) return null;
-    s += hp / rate;
+    const through = types.reduce((a, k) => a + (split[k] ?? 0) / sum * (1 - (res?.[k] ?? 0) / 100), 0);
+    if (!(through > 0)) return null;
+    ehp += hp / through;
   }
-  return s;
+  return ehp;
 }
 
 /**
