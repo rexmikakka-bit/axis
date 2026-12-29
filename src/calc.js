@@ -2057,7 +2057,13 @@ export function headlineStats(cs, damageProfile) {
   const sum = p.reduce((a, v) => a + v, 0);
   const r = cs.resists ?? {};
   const layer = (hp, res) => (hp ?? 0) / Math.max(1e-4, ['em', 'th', 'kin', 'exp'].reduce((a, k, i) => a + p[i] / sum * (1 - (res?.[k] ?? 0) / 100), 0));
-  return { dps, ehp: layer(cs.shieldHP, r.shield) + layer(cs.armorHP, r.armor) + layer(cs.hullHP, r.hull) };
+  return {
+    dps, ehp: layer(cs.shieldHP, r.shield) + layer(cs.armorHP, r.armor) + layer(cs.hullHP, r.hull),
+    // The fit-screen figures a module most often trades against those two.
+    // Speed with an active prop mod's thrust, as the fit screen shows it (maxVelocity is without).
+    speed: cs.maxVelocityAB ?? cs.maxVelocity ?? 0, align: cs.alignTime ?? 0, sig: cs.sigRadius ?? 0,
+    lock: cs.targetRange ?? 0, scan: cs.scanRes ?? 0,
+  };
 }
 
 /**
@@ -2076,6 +2082,10 @@ function attachVariants(cs, [ship, slots, drones, skills, opts]) {
     for (const [rack, arr] of Object.entries(slots)) next[rack] = Array.isArray(arr) ? arr.map(edit) : arr;
     return _calcFitStats(ship, next, drones, skills, opts);
   };
+  // The Variations tab's question: the headline stats with these slots (a module, or its whole
+  // group, as the swap itself replaces) given `patch`, what the swap merges in (variantSwapPatch).
+  cs._headline = () => headlineStats(cs, opts.damageProfile);
+  cs._swapStats = (ids, patch) => headlineStats(cs._variant(s => ids.includes(s?.id) ? { ...s, ...patch } : s), opts.damageProfile);
   for (const [id, item] of cs.fittedItems) {
     let memo;
     item._without = () => {

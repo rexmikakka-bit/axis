@@ -1402,26 +1402,41 @@ function SynchronizerBonuses({sync, attrs, eng}) {
 // offlined (calc.js attachVariants), each shown only when the module moves it. A damage module or a
 // weapon reads in DPS, a plate, extender or hardener in EHP, and a rig's HP drawback as an EHP loss.
 // Worked out after the first paint: it is a whole-fit recompute, and the rest of the panel needn't wait.
-export const signedFmt = (n) => `${n < 0 ? '−' : '+'}${Math.abs(n) >= 100 ? Math.abs(n).toFixed(0) : Math.abs(n).toFixed(1)}`;
+// The fit-wide stats a module is judged on (calc.js headlineStats), in the order they are offered.
+// `low`: smaller is better. `fmt`: a magnitude, in the stat's own units.
+const FIT_STATS = [
+  { k: 'dps',   label: () => t("Total DPS"), short: () => t("DPS"), fmt: n => (n >= 100 ? n.toFixed(0) : n.toFixed(1)) },
+  { k: 'ehp',   label: () => t("EHP"),       short: () => t("EHP"), fmt: n => fmtResource(n) },
+  { k: 'speed', label: () => t("Speed"),     short: () => t("Speed"), fmt: n => `${n >= 100 ? n.toFixed(0) : n.toFixed(1)} m/s` },
+  { k: 'align', label: () => t("Align time"), short: () => t("Align"), fmt: n => `${n.toFixed(2)}s`, low: true },
+  { k: 'sig',   label: () => t("Sig radius"), short: () => t("Sig radius"), fmt: n => `${n.toFixed(1)} m`, low: true },
+  { k: 'lock',  label: () => t("Lock range"), short: () => t("Lock range"), fmt: n => `${n.toFixed(1)} km` },
+  { k: 'scan',  label: () => t("Scan res"),   short: () => t("Scan res"), fmt: n => `${n.toFixed(0)} mm` },
+];
+// The stats that actually move between `a` and `b`, as {...stat, delta, pct, better}. Tolerances
+// absorb float dust and the rounding calc.js applies to the navigation/targeting figures.
+function fitStatChanges(a, b) {
+  return FIT_STATS.flatMap(s => {
+    const delta = a[s.k] - b[s.k];
+    if (!(Math.abs(delta) > Math.max(s.k === 'align' ? 0.005 : 0.05, Math.abs(a[s.k]) * 1e-3))) return [];
+    return [{ ...s, delta, pct: b[s.k] > 0 ? delta / b[s.k] * 100 : null, better: s.low ? delta < 0 : delta > 0 }];
+  });
+}
 function FitImpact({eng}) {
   const [d, setD] = useState(null);
   useEffect(() => { setD(null); if (!eng?._without) return; const id = setTimeout(() => setD(eng._without()), 0); return () => clearTimeout(id); }, [eng]);
   if (!d) return null;
-  const rows = [['dps', t("Total DPS")], ['ehp', t("EHP")]].flatMap(([k, label]) => {
-    const gain = d.with[k] - d.without[k];
-    if (!(Math.abs(gain) > Math.max(0.05, Math.abs(d.with[k]) * 1e-3))) return [];
-    return [{ label, gain, pct: d.without[k] > 0 ? gain / d.without[k] * 100 : null }];
-  });
+  const rows = fitStatChanges(d.with, d.without);
   if (!rows.length) return null;
   return (
     <div style={{marginBottom:12}}>
       <div style={{fontSize:10,fontWeight:700,color:C.textMute,textTransform:'uppercase',letterSpacing:.5,marginBottom:4}}>{t("On this fit")}</div>
       {rows.map(r => (
-        <div key={r.label} style={{display:'flex',gap:6,padding:'2px 0'}}>
-          <span style={{fontSize:12,fontWeight:700,color:r.gain > 0 ? C.rig : C.danger,flexShrink:0,fontVariantNumeric:'tabular-nums'}}>
-            {signedFmt(r.gain)}{r.pct != null ? ` (${r.pct < 0 ? '−' : '+'}${Math.abs(r.pct).toFixed(1)}%)` : ''}
+        <div key={r.k} style={{display:'flex',gap:6,padding:'2px 0'}}>
+          <span style={{fontSize:12,fontWeight:700,color:r.better ? C.rig : C.danger,flexShrink:0,fontVariantNumeric:'tabular-nums'}}>
+            {r.delta < 0 ? '−' : '+'}{r.fmt(Math.abs(r.delta))}{r.pct != null ? ` (${r.pct < 0 ? '−' : '+'}${Math.abs(r.pct).toFixed(1)}%)` : ''}
           </span>
-          <span style={{fontSize:12,color:C.textMid}}>{r.label}</span>
+          <span style={{fontSize:12,color:C.textMid}}>{r.label()}</span>
         </div>
       ))}
     </div>
@@ -1893,6 +1908,49 @@ const hasDelta = st => st.delta != null && st.delta !== 0;
 // there the caller passes the direction the resist moved, which is still the printed number.
 //
 // `better === null` means no judgement (CCP has no opinion, or nothing changed — the `=` branch).
+// A Variations row's effect on the whole fit: total DPS and EHP if this variant replaced the fitted
+// module (or its group), each shown only when it moves. One whole-fit recompute per row, so each
+// waits for its own turn after paint, queued in row order, and the list scrolls while they land.
+let swapQueue = Promise.resolve();
+// The chip shows ONE stat at a time, and a variant that moves several (a plate: EHP, speed, align)
+// cycles through them on tap, one dot per stat. The choice is shared by every row (`statKey`), so a
+// tap turns the whole list to the same stat and the variants stay comparable down the page; a row
+// that leaves that stat unchanged says "=".
+function SwapImpact({impactOf, v, statKey, onPick}) {
+  const [d, setD] = useState(null);
+  useEffect(() => {
+    let live = true;
+    swapQueue = swapQueue.then(() => new Promise(res => setTimeout(() => { if (live) setD(impactOf(v)); res(); }, 0)));
+    return () => { live = false; };
+  }, [impactOf, v]);
+  if (!d) return null;
+  const changes = fitStatChanges(d.next, d.base);
+  if (!changes.length) return null;
+  const at = changes.findIndex(c => c.k === statKey);
+  const shown = at >= 0 ? changes[at] : statKey ? FIT_STATS.find(s => s.k === statKey) : changes[0];
+  const idx = at >= 0 ? at : statKey ? -1 : 0;
+  const cycle = changes.length > 1 || idx < 0;
+  const next = (e) => { e.stopPropagation(); if (cycle) { haptic(); onPick(changes[(idx + 1) % changes.length].k); } };
+  // A chip, not another stat: these are the WHOLE FIT's numbers, where everything beside them is the
+  // module's own attribute. The accent tint is the one the fitted row uses, i.e. "your fit".
+  return (
+    <span role={cycle ? 'button' : undefined} tabIndex={cycle ? 0 : undefined} onClick={next}
+          onKeyDown={e => { if (cycle && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); next(e); } }}
+          style={{display:'inline-flex',alignItems:'center',gap:6,padding:'1px 7px',borderRadius:5,cursor:cycle?'pointer':'inherit',
+                  background:C.accentLight,border:`1px solid ${C.accentBorder}`,whiteSpace:'nowrap'}}>
+      <span style={{fontSize:8,fontWeight:700,color:C.accent,letterSpacing:.4,textTransform:'uppercase'}}>{t('On this fit')}</span>
+      <span style={{color:C.text,fontWeight:600}}>
+        {shown.short()}{idx >= 0
+          ? <DeltaMark dir={Math.sign(shown.delta)} text={shown.fmt(Math.abs(shown.delta))} better={shown.better}/>
+          : <DeltaMark dir={0}/>}
+      </span>
+      {changes.length > 1 && <span aria-hidden="true" style={{display:'inline-flex',gap:2}}>
+        {changes.map((c, i) => <span key={c.k} style={{width:4,height:4,borderRadius:99,background:i === idx ? C.accent : C.accentBorder}}/>)}
+      </span>}
+    </span>
+  );
+}
+
 function DeltaMark({dir, text, better}) {
   const color = better == null ? C.textMute : (better ? C.rig : C.danger);
   if (!dir) return <span style={{color:C.textMid,fontSize:10,marginLeft:3}} title={t("same as fitted")}>=</span>;
@@ -1992,7 +2050,7 @@ function ListingWhere({record}){
   </>;
 }
 
-function ModuleVariationsTab({typeID, currentName, onSwap, readOnly, resourceHeadroom, baseMutations, baseMutaplasmid,baseItemId,usedAbyssalIds=new Set()}) {
+function ModuleVariationsTab({typeID, currentName, onSwap, readOnly, resourceHeadroom, baseMutations, baseMutaplasmid,baseItemId,usedAbyssalIds=new Set(),impactOf}) {
   const online=useOnline();
   const raw = typeID ? variantsOf(typeID) : [];
   const vars = raw.map(v=>({...v, meta: metaOf(v.typeID, v.meta)}));
@@ -2018,6 +2076,9 @@ function ModuleVariationsTab({typeID, currentName, onSwap, readOnly, resourceHea
   const [locks,setLocks]=useState(()=>new Set());
   useEffect(()=>{setLocks(new Set());},[typeID]);
   const toggleLock=key=>setLocks(prev=>{const next=new Set(prev);next.has(key)?next.delete(key):next.add(key);return next;});
+  // Which fit-wide stat the rows' "On this fit" chips show (SwapImpact); null = each row's first.
+  const[impactStat,setImpactStat]=useState(null);
+  useEffect(()=>{setImpactStat(null);},[typeID]);
   const [editSources,setEditSources]=useState(false);
   useEffect(()=>{setMarket(m=>writeMarketSettings({...m,showAbyssals,sources,fitsOnly}));},[showAbyssals,sources,fitsOnly]);
   const [listings,setListings]=useState([]);
@@ -2256,8 +2317,9 @@ function ModuleVariationsTab({typeID, currentName, onSwap, readOnly, resourceHea
             <FitCostDelta typeID={r.typeID} baseTypeID={r.isBaseline?null:typeID} resourceHeadroom={resourceHeadroom} mutations={baseMutations} candidateMutations={v.mutations}/>
             {/* Only the attributes that DIFFER across this variant set, as deltas. `better` is null
                 for an unchanged value, and those stay neutral — no change is not an improvement. */}
-            {visibleStats.length>0&&(
+            {(visibleStats.length>0||(impactOf&&!r.isBaseline))&&(
               <div style={{display:'flex',flexWrap:'wrap',gap:'3px 10px',marginTop:5,marginLeft:35,fontSize:10}}>
+                {impactOf&&!r.isBaseline&&<SwapImpact impactOf={impactOf} v={v} statKey={impactStat} onPick={setImpactStat}/>}
                 {visibleStats.map(st=>{
                   // The delta is taken in DISPLAY space, not raw, so that the arrow always describes
                   // the number printed beside it (DeltaMark's contract). It matters wherever the two
@@ -2794,8 +2856,16 @@ function MutaplasmidEditor({mod,onUpdateMod}){
 // Desktop only: `tab` makes the tab CONTROLLED and `bare` drops the tab row and the 60vh scroll cap, so a
 // desktop window can host one tab of this menu under its own tab bar; `onShowInfo(typeID)` sends a
 // charge's info button to the caller instead of a sheet. The phone passes none of the three.
-function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onReplaceMod,onRemove,onMoveToCargo,onDuplicate,onFillHardpoints,fillCount=0,resourceHeadroom,engineItem,chargeStats,usedAbyssalIds,Frame=BottomSheet,initialTab="state",tab:tabProp,bare=false,onShowInfo}){
+function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onReplaceMod,onRemove,onMoveToCargo,onDuplicate,onFillHardpoints,fillCount=0,resourceHeadroom,engineItem,chargeStats,usedAbyssalIds,Frame=BottomSheet,initialTab="state",tab:tabProp,bare=false,onShowInfo,fitStats,swapIds}){
   const _hasMuta=(MUTA_BY_TYPE[mod.typeID]??MUTA_BY_TYPE[String(mod.typeID)]??[]).length>0||mod.mutaplasmid;
+  // What each variant would do to the fit's DPS and EHP (calc.js cs._swapStats), measured with the
+  // exact patch the swap applies, across the whole group it would replace.
+  const swapKey=(swapIds??[]).join(",");
+  const impactOf=useMemo(()=>{
+    if(!fitStats?._swapStats||!swapKey)return null;
+    const ids=swapKey.split(","),base=fitStats._headline();
+    return v=>({next:fitStats._swapStats(ids,variantSwapPatch(mod,v)),base});
+  },[fitStats,swapKey,mod]);
   const[tabState,setTab]=useState(initialTab);
   const tab=tabProp??tabState;
   const[chargeInfo,setChargeInfoState]=useState(null);
@@ -3006,7 +3076,7 @@ function ModuleMenu({mod,groupCount=1,onClose,onUpdateMod,onUpdateModLive,onRepl
             would have been clipped by it 14px short. */}
         {tab==="info"&&<ModuleInfoTab typeID={mod.typeID} mod={mod} engineItem={engineItem} bleed={14} onSaved={record=>onUpdateModLive({...mod,abyssalItemId:record.itemId})}/>}
         {tab==="variations"&&(<ModuleVariationsTab typeID={mod.typeID} currentName={mod.name} resourceHeadroom={resourceHeadroom}
-                                baseMutations={mod.mutaplasmid?mod.mutations:null} baseMutaplasmid={mod.mutaplasmid} baseItemId={mod.abyssalItemId} usedAbyssalIds={usedAbyssalIds} onSwap={v=>{
+                                baseMutations={mod.mutaplasmid?mod.mutations:null} baseMutaplasmid={mod.mutaplasmid} baseItemId={mod.abyssalItemId} usedAbyssalIds={usedAbyssalIds} impactOf={impactOf} onSwap={v=>{
           // Charge compatibility, charge count and the roll's fields: lib/fit-ops.js variantSwapPatch,
           // shared with the desktop's Variations window. updateMod merges the patch.
           (onReplaceMod||onUpdateMod)(variantSwapPatch(mod,v));onClose();}} />)}

@@ -9374,6 +9374,9 @@ Nanofiber Internal Structure II
     check('rigtext', 'damage module DPS: a third BCS, against the fit with two', w(2).without, minus(2), 1e-9);
     check('rigtext', 'damage module DPS: a DDA counts the drones', w(3).without, minus(3), 1e-9);
     check('rigtext', 'damage module DPS: a DDA adds something', w(3).with - w(3).without > 1 ? 1 : 0, 1, 0);
+    // Variations: a swap across a group is measured as the swap would land, both slots at once.
+    const swapped = calcFitStats(ship, { ...EMPTY, high, low: [S('Ballistic Control System I', 'online'), S('Ballistic Control System I', 'online'), low[2], low[3]] }, drones, null, {});
+    check('rigtext', 'variations: swapping a BCS group to T1 = the fit with T1 BCSs', cs._swapStats([low[0].id, low[1].id], { typeID: tid('Ballistic Control System I'), name: 'Ballistic Control System I' }).dps, swapped.totalDps.total, 1e-9);
     check('rigtext', 'damage module DPS: a BCS adds no EHP', cs.fittedItems.get(low[0].id)._without().with.ehp - cs.fittedItems.get(low[0].id)._without().without.ehp, 0, 0);
   }
   // ...and a tank module what it adds to EHP, weighted by the incoming damage profile like the Stats page.
@@ -9390,6 +9393,12 @@ Nanofiber Internal Structure II
     const csx = calcFitStats(ship, { ...EMPTY, mid }, [], null, { damageProfile: EXP });
     check('rigtext', 'tank module EHP: a hardener, under an all-explosive profile', csx.fittedItems.get(mid[2].id)._without().without.ehp, minus(2, EXP), 1e-9);
     check('rigtext', 'tank module EHP: the profile changes the answer', headlineStats(csx, EXP).ehp !== headlineStats(cs).ehp ? 1 : 0, 1, 0);
+    // An active MWD's speed is the fit screen's prop-inclusive figure, not the hull's base velocity.
+    const mwd = [...mid, S('500MN Microwarpdrive II', 'active')];
+    const csm = calcFitStats(ship, { ...EMPTY, mid: mwd }, [], null, {});
+    const sp = csm.fittedItems.get(mwd[3].id)._without();
+    check('rigtext', 'prop module speed: with = the MWD speed', sp.with.speed, csm.maxVelocityAB, 1e-9);
+    check('rigtext', 'prop module speed: without = the hull speed', sp.without.speed, csm.maxVelocity, 1e-9);
   }
 
   const rigNode = REAL_MODULE_BROWSER.rigs.find(n => n.id === 3874);
