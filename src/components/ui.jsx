@@ -1449,15 +1449,15 @@ function FitImpact({eng}) {
 function DamageModGain({eng}) {
   const [d, setD] = useState(null);
   useEffect(() => { setD(null); if (!eng?._alone) return; const id = setTimeout(() => setD(eng._alone()), 0); return () => clearTimeout(id); }, [eng]);
-  const gain = d && d.with.dps > 0 ? d.with.dps - d.without.dps : null;
-  if (gain == null) return null;
-  const dps = FIT_STATS[0];
+  // A share only, like the bonus lines under it: "+22.9% Total DPS".
+  const pct = d && d.without.dps > 0 ? (d.with.dps - d.without.dps) / d.without.dps * 100 : null;
+  if (pct == null) return null;
   return (
     <div style={{display:'flex',gap:6,padding:'2px 0'}}>
       <span style={{fontSize:12,fontWeight:700,color:C.rig,flexShrink:0,fontVariantNumeric:'tabular-nums'}}>
-        +{dps.fmt(gain)}{d.without.dps > 0 ? ` (+${(gain / d.without.dps * 100).toFixed(1)}%)` : ''}
+        +{pct.toFixed(1)}%
       </span>
-      <span style={{fontSize:12,color:C.textMid}}>{dps.label()}</span>
+      <span style={{fontSize:12,color:C.textMid}}>{FIT_STATS[0].label()}</span>
     </div>
   );
 }
