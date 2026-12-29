@@ -456,13 +456,14 @@ function NumpadModal({label,initial,onConfirm,onClose,fillMax}){
 // DMG_COLORS in lib/core.js, and for the same reason: a theme that forgets to add itself here gets
 // dark's readable triple rather than an undefined colour.
 const RESOURCE_COLORS={
-  dark:  {pg:"#e84f45",cpu:"#50cdf7",cal:"#9898a6"},
-  light: {pg:"#c8352c",cpu:"#0d7ea8",cal:"#55555f"},
-  amarr: {pg:"#e8564f",cpu:"#4cc6d8",cal:"#a89880"},
-  sansha:{pg:"#ef5350",cpu:"#4ec8e8",cal:"#a89a99"},
-  intaki:{pg:"#ef5f55",cpu:"#4fc4ec",cal:"#97a6b8"},
-  anoikis:{pg:"#ef5f55",cpu:"#4fc4ec",cal:"#a19cb4"},
-  sisters:{pg:"#c8352c",cpu:"#0d7ea8",cal:"#5c4f52"},
+  // `cap`: the capacitor readout beside Undo (FitTab), yellow like the client's capacitor wheel.
+  dark:  {pg:"#e84f45",cpu:"#50cdf7",cal:"#9898a6",cap:"#ffa41f"},
+  light: {pg:"#c8352c",cpu:"#0d7ea8",cal:"#55555f",cap:"#c26a00"},
+  amarr: {pg:"#e8564f",cpu:"#4cc6d8",cal:"#a89880",cap:"#ffa41f"},
+  sansha:{pg:"#ef5350",cpu:"#4ec8e8",cal:"#a89a99",cap:"#ffa41f"},
+  intaki:{pg:"#ef5f55",cpu:"#4fc4ec",cal:"#97a6b8",cap:"#ffa41f"},
+  anoikis:{pg:"#ef5f55",cpu:"#4fc4ec",cal:"#a19cb4",cap:"#ffa41f"},
+  sisters:{pg:"#c8352c",cpu:"#0d7ea8",cal:"#5c4f52",cap:"#c26a00"},
 };
 // Read at call time, not module scope: the palettes are live and a theme switch has to be picked up
 // on the next render, same reasoning as C's Proxy.

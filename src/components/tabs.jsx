@@ -639,12 +639,21 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,se
           {_cs.capStable!=null&&(()=>{
             const s=Math.round(_cs.capTime??0),m=Math.floor(s/60);
             const dur=s<60?`${s}s`:m<60?`${m}m ${s%60}s`:`${Math.floor(m/60)}h ${m%60}m`;
+            // The bar is the PG/CPU bar's: same 4px, same 35% track. Filled to the stable level; an
+            // unstable fit drains to nothing, so its bar is the empty track under the time.
+            // Label left-aligned over the bar and uncoloured, like PG and CPU above it.
+            const capColor=resourceColor("cap"),fill=_cs.capStable?Math.min(100,(_cs.capLevel??1)*100):0;
             return <div title={_cs.capStable?t("Stable at {pct}%",{pct:((_cs.capLevel??1)*100).toFixed(1)}):t("Unstable - depleted in {dur}",{dur})}
-                     style={{flex:1,minWidth:0,display:"flex",justifyContent:"center",alignItems:"baseline",gap:4,whiteSpace:"nowrap",lineHeight:1.15}}>
-              <span style={{fontSize:9,fontWeight:700,color:C.textMute,letterSpacing:.4,textTransform:"uppercase"}}>Cap</span>
-              <span style={{fontSize:12,fontWeight:700,fontVariantNumeric:"tabular-nums",color:_cs.capStable?C.success:C.danger}}>
-                {_cs.capStable?`${Math.round((_cs.capLevel??1)*100)}%`:dur}
-              </span>
+                     style={{flex:1,minWidth:0,display:"flex",justifyContent:"center"}}>
+              <div style={{width:96,maxWidth:"100%"}}>
+                <div style={{display:"flex",alignItems:"baseline",gap:4,whiteSpace:"nowrap",lineHeight:1.15,marginBottom:3}}>
+                  <span style={{fontSize:9,fontWeight:700,color:C.textMute,letterSpacing:.4,textTransform:"uppercase"}}>Cap</span>
+                  <span style={{fontSize:12,fontWeight:700,fontVariantNumeric:"tabular-nums",color:C.text}}>
+                    {_cs.capStable?`${Math.round((_cs.capLevel??1)*100)}%`:dur}
+                  </span>
+                </div>
+                <div style={{height:4,background:`${capColor}59`,borderRadius:99,overflow:"hidden"}}><div style={{width:`${fill}%`,height:"100%",background:capColor,borderRadius:99}}/></div>
+              </div>
             </div>;
           })()}
           <button onClick={()=>setGrouped(g=>!g)} style={{padding:"3px 10px",borderRadius:6,fontSize:10,fontWeight:700,background:grouped?C.accentLight:"none",border:`1px solid ${grouped?C.accentBorder:C.border}`,color:grouped?C.accent:C.textMute,cursor:"pointer"}}>{grouped?t("Grouped"):t("Ungrouped")}</button>
