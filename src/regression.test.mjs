@@ -9415,6 +9415,20 @@ Nanofiber Internal Structure II
     const sp = csm.fittedItems.get(mwd[3].id)._without();
     check('rigtext', 'prop module speed: with = the MWD speed', sp.with.speed, csm.maxVelocityAB, 1e-9);
     check('rigtext', 'prop module speed: without = the hull speed', sp.without.speed, csm.maxVelocity, 1e-9);
+    // The fit toolbar's EHP/s bar: one cycle of every local repairer, per layer.
+    const reps = [...mid, S('Large Shield Booster II', 'active'), S('Large Shield Booster II', 'active')];
+    const csr = calcFitStats(ship, { ...EMPTY, mid: reps }, [], null, {});
+    const dur = csr.fittedItems.get(reps[3].id).get('duration') / 1000;
+    check('rigtext', 'one rep cycle: shield HP = HP/s x cycle time', csr.repCycleHP.shield, csr.shieldRepPS * dur, 1e-9);
+    check('rigtext', 'one rep cycle: nothing on armor', csr.repCycleHP.armor, 0, 0);
+  }
+  // The damage graph's time to kill against a target fit: each layer through its own resists.
+  {
+    const { killSeconds } = await import('./lib/graph-target.js');
+    const tank = [{ hp: 1000, res: { em: 50, th: 50, kin: 50, exp: 50 } }, { hp: 500, res: {} }, { hp: 0, res: {} }];
+    check('ttk', 'two layers at 100 EM DPS: 1000/50 + 500/100', killSeconds(100, { em: 1, th: 0, kin: 0, exp: 0 }, tank), 25, 1e-12);
+    check('ttk', 'the split weights the resists', killSeconds(100, { em: 1, th: 1, kin: 0, exp: 0 }, [{ hp: 1000, res: { em: 0, th: 100 } }]), 20, 1e-12);
+    check('ttk', 'nothing gets through: no answer', killSeconds(100, { em: 1 }, [{ hp: 10, res: { em: 100 } }]) == null ? 1 : 0, 1, 0);
   }
 
   const rigNode = REAL_MODULE_BROWSER.rigs.find(n => n.id === 3874);

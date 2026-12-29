@@ -1337,6 +1337,7 @@ export default {
   "Offline · showing saved details. Contract availability may have changed.": "オフライン · 保存済みの詳細を表示中。契約の状況は変わっている可能性があります。",
   "On this fit": "このフィッティング上",
   "Time to kill": "撃破までの時間",
+  "Toolbar readout": "ツールバーの表示",
   "Target HP": "ターゲットのHP",
   "Only available on Fuzzwork, which prices a whole batch in one request. ceve-market needs one request per item, so downloading everything from it is not practical.": "Fuzzwork のみ対応しています。Fuzzwork は 1 回のリクエストでまとめて価格を取得できます。ceve-market はアイテムごとに 1 回のリクエストが必要なため、すべてをダウンロードするのは現実的ではありません。",
   "Only show what fits": "装備できるものだけ表示",

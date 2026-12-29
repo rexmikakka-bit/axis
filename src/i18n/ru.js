@@ -1338,6 +1338,7 @@ export default {
   "Offline · showing saved details. Contract availability may have changed.": "Офлайн · показаны сохранённые сведения. Наличие контрактов могло измениться.",
   "On this fit": "На этом фите",
   "Time to kill": "Время уничтожения",
+  "Toolbar readout": "Показатель на панели",
   "Target HP": "HP цели",
   "Only available on Fuzzwork, which prices a whole batch in one request. ceve-market needs one request per item, so downloading everything from it is not practical.": "Только через Fuzzwork, который оценивает целую партию одним запросом. ceve-market требует по запросу на предмет, поэтому скачивать с него всё непрактично.",
   "Only show what fits": "Показывать только то, что встаёт",

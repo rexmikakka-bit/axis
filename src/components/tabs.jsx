@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
 import { C, onLight, glyphFilter } from "../theme.js";
 import { eveIcon } from "../lib/icons.js";
 import { TYPES, tidByName, calcFitStats, computeFitCostRatios, peakRegen, PEAK_REGEN_AT_PCT, isT3Cruiser, t3cSlotLayout } from "../calc.js";
-import { DMG, DOUBLE_TAP_MS, STATE_COLORS, STATE_GLOW, STATE_LABELS, cargoVolume, computeDisplayRows, fmtN, gestureTarget, haptic, holdProps, consumeHold, slotIcons, validStatesFor, canLoadCharge, loadedChargeCount } from "../lib/core.js";
+import { DMG, LAYER_COLORS, DOUBLE_TAP_MS, STATE_COLORS, STATE_GLOW, STATE_LABELS, cargoVolume, computeDisplayRows, fmtN, gestureTarget, haptic, holdProps, consumeHold, slotIcons, validStatesFor, canLoadCharge, loadedChargeCount } from "../lib/core.js";
 import { metaOf, META_COLORS } from "../lib/meta.js";
 import { weaponRacks, rankAmmo } from "../lib/ammo-compare.js";
 import { moduleGestureHistory } from '../lib/module-gesture.js';
@@ -180,6 +180,92 @@ const histBtn=depth=>({display:"flex",alignItems:"center",gap:4,padding:"3px 10p
   background:"none",border:`1px solid ${depth?C.border:"transparent"}`,
   color:depth?C.textMid:C.textMute,opacity:depth?1:0.4,cursor:depth?"pointer":"default"});
 
+// The fit toolbar's headline figure, in the row's free middle between Undo and Grouped so the strip
+// grows no taller. Tap it to choose which; the choice is kept per device until changed again. Each one
+// draws its own bar where PG and CPU draw theirs (same 4px, same 35% track): cap the level it settles
+// at, DPS and volley their damage-type split, EHP its split across the layers (the snapshot card's
+// bar), EHP/s what one cycle of the reps lands as a share of that layer. Speed and price have none.
+// Reads the fit tab's own stats rather than the strip's: those carry projected neuts and the incoming
+// damage profile.
+const HERO_KEY="axis_hero_stat";
+const HERO_STATS=["cap","dps","volley","ehp","ehps","speed","price"];
+const HERO_NAME={cap:()=>t("Capacitor"),dps:()=>t("DPS"),volley:()=>t("Volley"),ehp:()=>t("EHP"),ehps:()=>"EHP/s",speed:()=>t("Speed"),price:()=>t("Price")};
+const fmtHero=n=>n==null||n<0.05?"0":n>=1e4?fmtN(n):n>=100?n.toFixed(0):n.toFixed(1);
+const fmtIskShort=n=>!n?"—":n>=1e12?`${(n/1e12).toFixed(2)}T`:n>=1e9?`${(n/1e9).toFixed(2)}B`:n>=1e6?`${(n/1e6).toFixed(2)}M`:n>=1e3?`${(n/1e3).toFixed(1)}K`:String(Math.round(n));
+/** Each readout: `text` (+ `unit`), a `title`, and `bar` = {track, segs:[{pct,color}]} or null. */
+function heroFigures(cs,profile,price){
+  const p=profile?.length===4&&profile.some(v=>v>0)?profile:[1,1,1,1], psum=p.reduce((a,v)=>a+v,0);
+  const mult=layer=>1/Math.max(1e-4,["em","th","kin","exp"].reduce((a,k,i)=>a+p[i]/psum*(1-(cs.resists?.[layer]?.[k]??0)/100),0));
+  const split=d=>{const tot=d?.total??0;return{text:fmtHero(tot),bar:{track:`${C.textMute}59`,segs:tot>0?["em","th","kin","exp"].map(k=>({pct:(d[k]??0)/tot*100,color:DMG[k].color})):[]}};};
+  const capColor=resourceColor("cap");
+  const s=Math.round(cs.capTime??0),m=Math.floor(s/60);
+  const dur=s<60?`${s}s`:m<60?`${m}m ${s%60}s`:`${Math.floor(m/60)}h ${m%60}m`;
+  // Hull, armor, shield from the left, the snapshot card's order.
+  const layers=["hull","armor","shield"].map(k=>({k,ehp:(cs[`${k}HP`]??0)*mult(k)}));
+  const ehp=layers.reduce((a,l)=>a+l.ehp,0);
+  // The best of the four Recharge Rates columns, so a passive shield fit reads its regen. calc.js's
+  // *RepEhpS are already profile-weighted and carry an ancillary's paste; the rest are weighted here.
+  const reps=[
+    {label:t("Shield regen"),layer:"shield",v:(cs.passiveShieldRegen??0)*mult("shield"),passive:true},
+    {label:t("Shield rep"),layer:"shield",v:cs.shieldRepEhpS>0?cs.shieldRepEhpS:(cs.shieldRepPS??0)*mult("shield")},
+    {label:t("Armor rep"),layer:"armor",v:cs.armorRepEhpS>0?cs.armorRepEhpS:(cs.armorRepPS??0)*mult("armor")},
+    {label:t("Hull rep"),layer:"hull",v:(cs.hullRepPS??0)*mult("hull")},
+  ];
+  const best=reps.reduce((a,r)=>r.v>a.v?r:a,reps[0]);
+  const pool=cs[`${best.layer}HP`]??0, cycle=cs.repCycleHP?.[best.layer]??0;
+  return{
+    cap:{text:cs.capStable==null?"—":cs.capStable?`${Math.round((cs.capLevel??1)*100)}%`:dur,
+         title:cs.capStable?t("Stable at {pct}%",{pct:((cs.capLevel??1)*100).toFixed(1)}):t("Unstable - depleted in {dur}",{dur}),
+         // An unstable fit drains to nothing, so its bar is the empty track under the time.
+         bar:{track:`${capColor}59`,segs:[{pct:cs.capStable?Math.min(100,(cs.capLevel??1)*100):0,color:capColor}]}},
+    dps:split(cs.totalDps),
+    volley:split(cs.totalVolley),
+    ehp:{text:fmtN(ehp),bar:{track:`${C.textMute}59`,segs:ehp>0?layers.map(l=>({pct:l.ehp/ehp*100,color:LAYER_COLORS[l.k]})):[]}},
+    ehps:{text:fmtHero(best.v),title:`${best.label}: ${fmtHero(best.v)} EHP/s`,
+          bar:best.passive||!(best.v>0)?null:{track:`${LAYER_COLORS[best.layer]}59`,segs:[{pct:pool>0?Math.min(100,cycle/pool*100):0,color:LAYER_COLORS[best.layer]}]}},
+    speed:{text:String(Math.round(cs.maxVelocityAB??cs.maxVelocity??0)),unit:"m/s",bar:null},
+    price:{text:price.priceLoading&&!price.hullPrice?"…":`${fmtIskShort(price.hullPrice)}${price.unknownAbyssals>0?" + ?":""}`,bar:null},
+  };
+}
+function HeroReadout({cs,dmgProfile,priceArgs}){
+  const[stat,setStat]=useState(()=>{try{const v=localStorage.getItem(HERO_KEY);return HERO_STATS.includes(v)?v:"cap";}catch{return "cap";}});
+  const[picking,setPicking]=useState(false);
+  // Only priced while it is showing (or being chosen): every other readout is free, a price is a fetch.
+  const price=useFitPrice({...priceArgs,enabled:stat==="price"||picking});
+  const figs=heroFigures(cs,dmgProfile?.p,price);
+  const f=figs[stat];
+  const pick=k=>{haptic();setStat(k);setPicking(false);try{localStorage.setItem(HERO_KEY,k);}catch{/* private mode */}};
+  return <>
+    <div onClick={()=>setPicking(true)} title={f.title} className="no-select"
+         style={{flex:1,minWidth:0,display:"flex",justifyContent:"center",cursor:"pointer"}}>
+      <div style={{width:112,maxWidth:"100%"}}>
+        <div style={{display:"flex",alignItems:"baseline",gap:4,whiteSpace:"nowrap",lineHeight:1.15,marginBottom:3}}>
+          <span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",fontSize:9,fontWeight:700,color:C.textMute,letterSpacing:.4,textTransform:"uppercase"}}>{stat==="cap"?"Cap":HERO_NAME[stat]()}</span>
+          <span style={{flexShrink:0,fontSize:12,fontWeight:700,fontVariantNumeric:"tabular-nums",color:C.text}}>
+            {f.text}{f.unit&&<span style={{fontSize:9,fontWeight:600,color:C.textMute,marginLeft:2}}>{f.unit}</span>}
+          </span>
+          <span style={{flexShrink:0,marginLeft:"auto",fontSize:8,color:C.textMute}}>&#9662;</span>
+        </div>
+        {/* No bar still keeps its height, so the figure sits where every other one does. */}
+        <div style={{height:4,display:"flex",background:f.bar?.track??"transparent",borderRadius:99,overflow:"hidden"}}>
+          {f.bar?.segs.map((g,i)=><div key={i} style={{width:`${g.pct}%`,height:"100%",background:g.color}}/>)}
+        </div>
+      </div>
+    </div>
+    {picking&&<BottomSheet title={t("Toolbar readout")} height="auto" onClose={()=>setPicking(false)}>
+      <div style={{padding:"8px 14px 16px"}}>
+        {HERO_STATS.map(k=>{const on=k===stat,g=figs[k];return(
+          <button key={k} onClick={()=>pick(k)}
+            style={{width:"100%",display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:8,padding:"11px 14px",borderRadius:8,cursor:"pointer",
+                    background:on?C.accentLight:C.surface,border:`1px solid ${on?C.accentBorder:C.border}`}}>
+            <span style={{fontSize:13,fontWeight:700,color:on?C.accent:C.text}}>{HERO_NAME[k]()}</span>
+            <span style={{fontSize:12,fontWeight:600,color:C.textMid,fontVariantNumeric:"tabular-nums"}}>{g.text}{g.unit?` ${g.unit}`:""}</span>
+          </button>);})}
+      </div>
+    </BottomSheet>}
+  </>;
+}
+
 // `adderRef` (desktop only): set to add(secKey, mod) -> count, which fits `mod` into the first empty
 // slot of that rack through the same addMod the module picker uses, so the desktop's Market browser
 // obeys every fitting rule the phone does (hardpoints, group limits, auto-fill, default charges).
@@ -190,7 +276,7 @@ const histBtn=depth=>({display:"flex",alignItems:"center",gap:4,padding:"3px 10p
 // the logic, menus and sheets, so the desktop table edits a fit exactly as the phone does.
 // `onBrowseRack` (desktop only): (secKey, slotId) => void. An empty module slot asks for it instead of
 // opening the module picker sheet; the desktop answers with its Browser window, on that rack.
-function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,setCargoItems,skills,implants,boosters,drones,factorInReload,externalBursts,projectedEffects,dmgProfile,autoFillHardpoints,closeBrowserOnAdd,adderRef,onBrowseRack=null,dense=false,TableView=null,MenuFrame=null,cs:csProp}){
+function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,setCargoItems,skills,implants,boosters,drones,fighters,priceHub,priceSource,factorInReload,externalBursts,projectedEffects,dmgProfile,autoFillHardpoints,closeBrowserOnAdd,adderRef,onBrowseRack=null,dense=false,TableView=null,MenuFrame=null,cs:csProp}){
   const gestureMemory=useRef(null);
   // The fit as addMod last left it (see addMod). Every render resets it to the real state.
   const slotsRef=useRef(slots);
@@ -632,30 +718,7 @@ function FitTab({undo,undoDepth,redo,redoDepth,ship,slots,setSlots,cargoItems,se
               <span style={{fontSize:12,lineHeight:1}}>&#8631;</span>{t("Redo")}
             </button>
           </div>
-          {/* Cap stability, in the row's free middle so the strip grows no taller. The fit tab's own
-              stats rather than the strip's: those carry projected neuts, which are half of the answer.
-              Stable reads as the level it settles at, unstable as how long it lasts — the same two
-              numbers the Stats page's Capacitor header shows. */}
-          {_cs.capStable!=null&&(()=>{
-            const s=Math.round(_cs.capTime??0),m=Math.floor(s/60);
-            const dur=s<60?`${s}s`:m<60?`${m}m ${s%60}s`:`${Math.floor(m/60)}h ${m%60}m`;
-            // The bar is the PG/CPU bar's: same 4px, same 35% track. Filled to the stable level; an
-            // unstable fit drains to nothing, so its bar is the empty track under the time.
-            // Label left-aligned over the bar and uncoloured, like PG and CPU above it.
-            const capColor=resourceColor("cap"),fill=_cs.capStable?Math.min(100,(_cs.capLevel??1)*100):0;
-            return <div title={_cs.capStable?t("Stable at {pct}%",{pct:((_cs.capLevel??1)*100).toFixed(1)}):t("Unstable - depleted in {dur}",{dur})}
-                     style={{flex:1,minWidth:0,display:"flex",justifyContent:"center"}}>
-              <div style={{width:96,maxWidth:"100%"}}>
-                <div style={{display:"flex",alignItems:"baseline",gap:4,whiteSpace:"nowrap",lineHeight:1.15,marginBottom:3}}>
-                  <span style={{fontSize:9,fontWeight:700,color:C.textMute,letterSpacing:.4,textTransform:"uppercase"}}>Cap</span>
-                  <span style={{fontSize:12,fontWeight:700,fontVariantNumeric:"tabular-nums",color:C.text}}>
-                    {_cs.capStable?`${Math.round((_cs.capLevel??1)*100)}%`:dur}
-                  </span>
-                </div>
-                <div style={{height:4,background:`${capColor}59`,borderRadius:99,overflow:"hidden"}}><div style={{width:`${fill}%`,height:"100%",background:capColor,borderRadius:99}}/></div>
-              </div>
-            </div>;
-          })()}
+          <HeroReadout cs={_cs} dmgProfile={dmgProfile} priceArgs={{ship,slots,implants,boosters,drones,fighters,cargoItems,priceHub,priceSource}}/>
           <button onClick={()=>setGrouped(g=>!g)} style={{padding:"3px 10px",borderRadius:6,fontSize:10,fontWeight:700,background:grouped?C.accentLight:"none",border:`1px solid ${grouped?C.accentBorder:C.border}`,color:grouped?C.accent:C.textMute,cursor:"pointer"}}>{grouped?t("Grouped"):t("Ungrouped")}</button>
         </div>
       </ResourceStrip>}
@@ -1306,32 +1369,6 @@ function AmmoAdvisor({ship,slots,setSlots,drones,skills,opts,onPickTarget}){
   </>);
 }
 
-// The Firepower card's time-to-kill row. The target's HP is typed in (a "25k" or "1.2m" reads as you
-// would say it) and kept per device, since it is a statement about what you shoot, not about this fit.
-const TTK_HP_KEY="axis_ttk_hp";
-const parseHp=s=>{const m=String(s).trim().toLowerCase().replace(/,/g,"").match(/^(\d*\.?\d+)\s*([km]?)$/);return m?Number(m[1])*(m[2]==="k"?1e3:m[2]==="m"?1e6:1):null;};
-const fmtHp=n=>n>=1e6?`${+(n/1e6).toFixed(2)}m`:n>=1e3?`${+(n/1e3).toFixed(1)}k`:String(Math.round(n));
-function TimeToKill({dps}){
-  const[text,setText]=useState(()=>{try{return localStorage.getItem(TTK_HP_KEY)||"10k";}catch{return "10k";}});
-  const hp=parseHp(text);
-  const commit=()=>{if(hp>0){const s=fmtHp(hp);setText(s);try{localStorage.setItem(TTK_HP_KEY,s);}catch{/* private mode */}}};
-  const s=hp>0?hp/dps:null;
-  // Rounded once, up front, so 119.6 s reads "2m 0s" rather than "1m 60s".
-  const r=s==null?null:s<10?Math.round(s*10)/10:s<3600?Math.round(s):Math.round(s/60)*60;
-  const dur=r==null?"—":r<10?`${r.toFixed(1)}s`:r<60?`${r}s`:r<3600?`${Math.floor(r/60)}m ${r%60}s`:`${Math.floor(r/3600)}h ${Math.floor(r%3600/60)}m`;
-  return(
-    <div style={{padding:"5px 12px",background:`${C.surfaceAlt}88`,display:"flex",alignItems:"center",gap:8,fontSize:10,borderBottom:`1px solid ${C.border}`}}>
-      <span style={{color:C.textMute,flex:1}}>{t("Time to kill")}</span>
-      <input value={text} onChange={e=>setText(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();}}
-        inputMode="decimal" aria-label={t("Target HP")} title={t("Target HP")}
-        style={{width:52,padding:"2px 5px",fontSize:11,fontWeight:700,textAlign:"right",color:hp>0?C.text:C.danger,background:C.surface,
-                border:`1px solid ${C.border}`,borderRadius:5,fontFamily:"inherit",fontVariantNumeric:"tabular-nums"}}/>
-      <span style={{color:C.textMute}}>HP</span>
-      <span style={{color:C.text,fontWeight:700,minWidth:44,textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{dur}</span>
-    </div>
-  );
-}
-
 // ═══ STATS TAB ══════════════════════════════════════════════════
 // The Targeting and Misc rows that are about locking, as opposed to moving and carrying.
 const SENSOR_ROWS=new Set(["targets","lockrange","scanres","sensor","dronerange"]);
@@ -1340,6 +1377,85 @@ const SENSOR_ROWS=new Set(["targets","lockrange","scanres","sensor","dronerange"
 // `targeting:sensors` / `targeting:mobility` split the Targeting and Misc grid into its two halves.
 // Absent, everything renders, which is the phone. `scrollKey` keeps several instances from sharing
 // one remembered scroll position.
+// The fit's market value, as Stats › Fit Value prices it: the hull and fit (hullPrice) and with the
+// implants (totalPrice). `enabled` false skips the fetch, for the fit toolbar's readout while it shows
+// something else; the cache still answers.
+function useFitPrice({ship,slots,implants,boosters,drones,fighters,cargoItems,priceHub,priceSource,enabled=true}){
+  const [prices,setPrices]=useState(null);
+  const abyssalData=useAbyssalData(slots);
+  const [priceLoading,setPriceLoading]=useState(false);
+  // Collect typeID+qty pairs per display group for pricing.
+  const priceItems=useMemo(()=>{
+    const allSlots=[...(slots.high??[]),...(slots.mid??[]),...(slots.low??[]),...(slots.rigs??[]),...(slots.subsystems??[])];
+    const resolveAmmo=s=>{const nm=(s.ammo||'').replace(/\s*\(\d+\)$/,'');return nm?tidByName(nm):null;};
+    return{
+      ship:ship?.typeID?[{typeID:ship.typeID,qty:1}]:[],
+      // `abyssal` modules keep their BASE typeID and carry the roll in `mutaplasmid`/`mutations`,
+      // so a market lookup would price them as the unmutated module — which is meaningless: a
+      // rolled module's value depends entirely on the roll and ranges over orders of magnitude.
+      // Only confirmed live asking prices contribute; unknown values remain visible.
+      modules:allSlots.filter(s=>s?.typeID).map(s=>({typeID:s.typeID,qty:1,mod:s,
+        abyssal:s.mutaplasmid!=null||metaOf(s.typeID,null)==='Abyssal'})),
+      // Priced by the LOAD, not one per gun: six autocannons with 120 rounds each are 720 rounds.
+      // A charge the module cannot load isn't loaded (the engine refuses it), so it isn't priced.
+      charges:allSlots.filter(s=>s?.ammo&&canLoadCharge(s.typeID,s.ammo)).map(s=>({typeID:resolveAmmo(s),qty:loadedChargeCount(s,resolveAmmo(s))})).filter(s=>s.typeID),
+      // Boosters are part of the FIT price; implants are not. The line between them is "does flying
+      // this consume it". A booster is spent on the undock and its bonuses are already in every
+      // number on this tab, so excluding it lets a 500M fit quote 380M while flying on 120M of
+      // drugs. Implants survive the loss, follow you from ship to ship, and a full high-grade set
+      // outvalues most hulls — so they stay out of the headline figure and get their own row.
+      boosters:(boosters??[]).map(b=>({typeID:tidByName(b.name),qty:1})).filter(s=>s.typeID),
+      implants:(implants??[]).filter(i=>i?.name&&i.name!=='[Empty]')
+        .map(i=>({typeID:tidByName(i.name),qty:1})).filter(s=>s.typeID),
+      // Fighters sit in the Drones group rather than a group of their own — no hull carries both,
+      // so a "Fighters" row would be permanently empty on every ship that isn't a carrier.
+      // `qty` on a fighter is SQUADRONS, but the market sells them one at a time, so the priced
+      // quantity is squadrons x squadron size (a single Templar II squadron is six hulls).
+      drones:[
+        // Same reasoning as `modules` above: a rolled drone's worth is the roll, not its base
+        // item's market price.
+        ...(drones??[]).map(d=>({typeID:d.typeID??tidByName(d.name),qty:d.qty??1,
+          abyssal:d.mutaplasmid!=null||metaOf(d.typeID,null)==='Abyssal'})),
+        ...(fighters??[]).map(f=>{const tid=f.typeID??tidByName(f.name);
+          return{typeID:tid,qty:(f.qty??1)*((tid!=null?TYPES[tid]?.attrs?.fighterSquadronMaxSize:0)||1)};}),
+      ].filter(d=>d.typeID),
+      // The hold counts toward the FIT price for the same reason boosters do: it undocks with the
+      // ship and dies with it. Spare ammo, cap charges, a refit module — all of it is on the
+      // killmail. It stays out of `charges`, which is what is LOADED.
+      cargo:(cargoItems??[]).map(c=>({typeID:c.typeID??tidByName(c.name),qty:c.qty??1})).filter(c=>c.typeID&&c.qty>0),
+    };
+  },[ship,slots,implants,boosters,drones,fighters,cargoItems]);
+  const allPriceIDs=useMemo(()=>{const s=new Set();for(const g of Object.values(priceItems))for(const{typeID}of g)if(typeID)s.add(typeID);return[...s];},[priceItems]);
+  const fitFingerprint=useMemo(()=>allPriceIDs.slice().sort((a,b)=>a-b).join(','),[allPriceIDs]);
+  useEffect(()=>{
+    if(!enabled||!allPriceIDs.length)return;
+    let cancelled=false;
+    setPriceLoading(true);
+    fetchPrices(allPriceIDs,priceHub,priceSource)
+      .then(m=>{if(!cancelled){setPrices(m);setPriceLoading(false);}})
+      .catch(()=>{if(!cancelled)setPriceLoading(false);});
+    return()=>{cancelled=true;};
+  },[enabled,fitFingerprint,priceHub,priceSource]);// eslint-disable-line react-hooks/exhaustive-deps
+  const groupTotals=useMemo(()=>{
+    const sum=items=>items.reduce((acc,{typeID,qty,abyssal,mod})=>acc+(abyssal?(abyssalValue(mod,abyssalData).price??0):(prices?.get(typeID)??0))*qty,0);
+    return{ship:sum(priceItems.ship),modules:sum(priceItems.modules),charges:sum(priceItems.charges),
+           boosters:sum(priceItems.boosters),drones:sum(priceItems.drones),cargo:sum(priceItems.cargo),
+           implants:sum(priceItems.implants)};
+  },[priceItems,prices,abyssalData]);
+  const unknownAbyssals=priceItems.modules.filter(it=>it.abyssal&&abyssalValue(it.mod,abyssalData).price==null).length;
+  // Recomputed off `prices` so a refresh that succeeds clears the marker: the age is a property of
+  // the cache, which the fetch above has just rewritten.
+  const priceAge=useMemo(()=>fmtPriceAge(priceAsOf(allPriceIDs,priceHub,priceSource)),
+    [fitFingerprint,priceHub,priceSource,prices]);// eslint-disable-line react-hooks/exhaustive-deps
+  const totalPrice=useMemo(()=>Object.values(groupTotals).reduce((a,b)=>a+b,0),[groupTotals]);
+  // The hull-and-fit cost is the number you compare against another fit; implants are a property of
+  // the PILOT and follow you from ship to ship, so a total that silently folds in a set of
+  // high-grades tells you very little about the fit itself. Both are shown, split by colour rather
+  // than by a label, since the pair reads fine without one.
+  const hullPrice=useMemo(()=>totalPrice-(groupTotals.implants??0),[totalPrice,groupTotals]);
+  return{prices,priceLoading,priceItems,allPriceIDs,fitFingerprint,groupTotals,unknownAbyssals,totalPrice,hullPrice,abyssalData,priceAge};
+}
+
 function StatsTab({ship,slots,setSlots,skills,implants,boosters,drones,fighters,cargoItems,factorInReload,setFactorInReload,externalBursts,projectedReps,projectedEffects,dmgProfile,setDmgProfile,tgtProfile,setTgtProfile,priceHub,setPriceHub,priceSource,sections,scrollKey="Stats"}){
   const _scroll=useScrollMemory(scrollKey);
   const show=(k)=>!sections||sections.includes(k)||(k==="targeting"&&sections.some(s=>s.startsWith("targeting:")));
@@ -1395,78 +1511,8 @@ function StatsTab({ship,slots,setSlots,skills,implants,boosters,drones,fighters,
   const [showProfilePicker,setShowProfilePicker]=useState(false);
   const [showTargetPicker,setShowTargetPicker]=useState(false);
   // Market price state — hub controlled from Settings > Market, prices fetched from Fuzzwork.
-  const [prices,setPrices]=useState(null);
-  const abyssalData=useAbyssalData(slots);
-  const [priceLoading,setPriceLoading]=useState(false);
-  // Collect typeID+qty pairs per display group for pricing.
-  const priceItems=useMemo(()=>{
-    const allSlots=[...(slots.high??[]),...(slots.mid??[]),...(slots.low??[]),...(slots.rigs??[]),...(slots.subsystems??[])];
-    const resolveAmmo=s=>{const nm=(s.ammo||'').replace(/\s*\(\d+\)$/,'');return nm?tidByName(nm):null;};
-    return{
-      ship:ship?.typeID?[{typeID:ship.typeID,qty:1}]:[],
-      // `abyssal` modules keep their BASE typeID and carry the roll in `mutaplasmid`/`mutations`,
-      // so a market lookup would price them as the unmutated module — which is meaningless: a
-      // rolled module's value depends entirely on the roll and ranges over orders of magnitude.
-      // Only confirmed live asking prices contribute; unknown values remain visible.
-      modules:allSlots.filter(s=>s?.typeID).map(s=>({typeID:s.typeID,qty:1,mod:s,
-        abyssal:s.mutaplasmid!=null||metaOf(s.typeID,null)==='Abyssal'})),
-      // Priced by the LOAD, not one per gun: six autocannons with 120 rounds each are 720 rounds.
-      // A charge the module cannot load isn't loaded (the engine refuses it), so it isn't priced.
-      charges:allSlots.filter(s=>s?.ammo&&canLoadCharge(s.typeID,s.ammo)).map(s=>({typeID:resolveAmmo(s),qty:loadedChargeCount(s,resolveAmmo(s))})).filter(s=>s.typeID),
-      // Boosters are part of the FIT price; implants are not. The line between them is "does flying
-      // this consume it". A booster is spent on the undock and its bonuses are already in every
-      // number on this tab, so excluding it lets a 500M fit quote 380M while flying on 120M of
-      // drugs. Implants survive the loss, follow you from ship to ship, and a full high-grade set
-      // outvalues most hulls — so they stay out of the headline figure and get their own row.
-      boosters:(boosters??[]).map(b=>({typeID:tidByName(b.name),qty:1})).filter(s=>s.typeID),
-      implants:(implants??[]).filter(i=>i?.name&&i.name!=='[Empty]')
-        .map(i=>({typeID:tidByName(i.name),qty:1})).filter(s=>s.typeID),
-      // Fighters sit in the Drones group rather than a group of their own — no hull carries both,
-      // so a "Fighters" row would be permanently empty on every ship that isn't a carrier.
-      // `qty` on a fighter is SQUADRONS, but the market sells them one at a time, so the priced
-      // quantity is squadrons x squadron size (a single Templar II squadron is six hulls).
-      drones:[
-        // Same reasoning as `modules` above: a rolled drone's worth is the roll, not its base
-        // item's market price.
-        ...(drones??[]).map(d=>({typeID:d.typeID??tidByName(d.name),qty:d.qty??1,
-          abyssal:d.mutaplasmid!=null||metaOf(d.typeID,null)==='Abyssal'})),
-        ...(fighters??[]).map(f=>{const tid=f.typeID??tidByName(f.name);
-          return{typeID:tid,qty:(f.qty??1)*((tid!=null?TYPES[tid]?.attrs?.fighterSquadronMaxSize:0)||1)};}),
-      ].filter(d=>d.typeID),
-      // The hold counts toward the FIT price for the same reason boosters do: it undocks with the
-      // ship and dies with it. Spare ammo, cap charges, a refit module — all of it is on the
-      // killmail. It stays out of `charges`, which is what is LOADED.
-      cargo:(cargoItems??[]).map(c=>({typeID:c.typeID??tidByName(c.name),qty:c.qty??1})).filter(c=>c.typeID&&c.qty>0),
-    };
-  },[ship,slots,implants,boosters,drones,fighters,cargoItems]);
-  const allPriceIDs=useMemo(()=>{const s=new Set();for(const g of Object.values(priceItems))for(const{typeID}of g)if(typeID)s.add(typeID);return[...s];},[priceItems]);
-  const fitFingerprint=useMemo(()=>allPriceIDs.slice().sort((a,b)=>a-b).join(','),[allPriceIDs]);
-  useEffect(()=>{
-    if(!allPriceIDs.length)return;
-    let cancelled=false;
-    setPriceLoading(true);
-    fetchPrices(allPriceIDs,priceHub,priceSource)
-      .then(m=>{if(!cancelled){setPrices(m);setPriceLoading(false);}})
-      .catch(()=>{if(!cancelled)setPriceLoading(false);});
-    return()=>{cancelled=true;};
-  },[fitFingerprint,priceHub,priceSource]);// eslint-disable-line react-hooks/exhaustive-deps
-  const groupTotals=useMemo(()=>{
-    const sum=items=>items.reduce((acc,{typeID,qty,abyssal,mod})=>acc+(abyssal?(abyssalValue(mod,abyssalData).price??0):(prices?.get(typeID)??0))*qty,0);
-    return{ship:sum(priceItems.ship),modules:sum(priceItems.modules),charges:sum(priceItems.charges),
-           boosters:sum(priceItems.boosters),drones:sum(priceItems.drones),cargo:sum(priceItems.cargo),
-           implants:sum(priceItems.implants)};
-  },[priceItems,prices,abyssalData]);
-  const unknownAbyssals=priceItems.modules.filter(it=>it.abyssal&&abyssalValue(it.mod,abyssalData).price==null).length;
-  // Recomputed off `prices` so a refresh that succeeds clears the marker: the age is a property of
-  // the cache, which the fetch above has just rewritten.
-  const priceAge=useMemo(()=>fmtPriceAge(priceAsOf(allPriceIDs,priceHub,priceSource)),
-    [fitFingerprint,priceHub,priceSource,prices]);// eslint-disable-line react-hooks/exhaustive-deps
-  const totalPrice=useMemo(()=>Object.values(groupTotals).reduce((a,b)=>a+b,0),[groupTotals]);
-  // The hull-and-fit cost is the number you compare against another fit; implants are a property of
-  // the PILOT and follow you from ship to ship, so a total that silently folds in a set of
-  // high-grades tells you very little about the fit itself. Both are shown, split by colour rather
-  // than by a label, since the pair reads fine without one.
-  const hullPrice=useMemo(()=>totalPrice-(groupTotals.implants??0),[totalPrice,groupTotals]);
+  const{prices,priceLoading,priceItems,groupTotals,unknownAbyssals,totalPrice,hullPrice,abyssalData,priceAge}=
+    useFitPrice({ship,slots,implants,boosters,drones,fighters,cargoItems,priceHub,priceSource});
   // Per-item breakdown behind each Fit Value row. Identical typeIDs are merged (a fit with 6 of the
   // same launcher reads "6x …" on one line rather than six lines), then sorted by TOTAL value
   // descending so the expensive things are what you see first.
@@ -1903,11 +1949,6 @@ function StatsTab({ship,slots,setSlots,skills,implants,boosters,drones,fighters,
           <span style={{color:C.textMute}}>{t("Spool-up time")}</span>
           <span style={{color:C.text,fontWeight:700}}>{fmtF(cs.weaponSpoolTimeS)}s</span>
         </div>}
-        {/* Time to kill, against the DPS beside it: a target profile supplies the resists (raw DPS
-            without one), and the HP is the one thing no profile knows, so it is typed here and
-            remembered. Raw HP, all three layers together. A straight HP / DPS: no volley rounding, no
-            spool-up, no reps on the target. */}
-        {(_tDps.total??0)>0&&<TimeToKill dps={_tDps.total}/>}
         {/* With the clip selected this row spends itself on a damage split that is nearly always a
             single colour, since a rapid launcher rack carries one ammo type. The clip's cost is the
             more useful thing to put there: how long it takes to land, and the silence that follows. */}

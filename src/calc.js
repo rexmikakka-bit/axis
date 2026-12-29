@@ -4308,6 +4308,9 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
   // ── 10. Tank (shield/armor rep rates) ─────────────────────────────────────
   let shieldRepPS = 0, armorRepPS = 0, hullRepPS = 0;
   let armorRepPS_AAR = 0;   // an AAR's UNBOOSTED rep — subtracted below so it isn't counted twice
+  // Raw HP every active local repairer lands in ONE cycle, per layer: what the fit toolbar's EHP/s
+  // readout draws against the layer's pool.
+  const repCycleHP = { shield: 0, armor: 0, hull: 0 };
   const localRepairers = []; // {tank, repPS, capPS, cn} for sustainable tank calc
   // Remote reps (logistics): rep/s delivered to other ships + cap transmitted.
   let remoteShieldPS = 0, remoteArmorPS = 0, remoteHullPS = 0, remoteCapPS = 0;
@@ -4337,6 +4340,7 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
       }
       const ps = amount / (dur / 1000);
       shieldRepPS += ps;
+      repCycleHP.shield += amount ?? 0;
       // Track for sustainable tank. ASBs with cap-booster charges use no ship cap.
       const cn = fitItem.get('capacitorNeed') ?? 0;
       const ammo2 = (slot.ammo ?? '').replace(/\s*\(\d+\)$/, '');
@@ -4356,6 +4360,7 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
       const amount = (fitItem.get('armorDamageAmount') ?? 0) * pasteMult;
       const ps = amount / (dur / 1000);
       armorRepPS  += ps;
+      repCycleHP.armor += amount;
       // The EHP path recomputes an AAR from its own block below, so its contribution is tracked here
       // and subtracted there. Both sides carry the paste multiplier, so they still cancel exactly.
       if (gn === 'Ancillary Armor Repairer') armorRepPS_AAR += ps;
@@ -4366,6 +4371,7 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
       const amount = fitItem.get('structureDamageAmount');
       const ps = amount / (dur / 1000);
       hullRepPS += ps;
+      repCycleHP.hull += amount ?? 0;
       const cn = fitItem.get('capacitorNeed') ?? 0;
       localRepairers.push({ tank:'hull', repPS: ps, capPS: cn / (dur / 1000), cn });
 
@@ -4715,6 +4721,7 @@ function _calcFitStats(ship, slots, drones = [], skills = SKILL_DEFAULTS, opts =
     // Tank
     passiveShieldRegen,
     shieldRepPS, shieldRepEhpS, shieldRepSustainedEhpS, armorRepPS, armorRepEhpS, armorRepSustainedEhpS, hullRepPS,
+    repCycleHP,
     sustainedShieldRepPS, sustainedArmorRepPS, sustainedHullRepPS,
     // Remote reps (logistics)
     remoteShieldPS: Math.round(remoteShieldPS * 10) / 10,

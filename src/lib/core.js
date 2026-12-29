@@ -440,6 +440,9 @@ const DMG_COLORS={
   // warmed for its rose-tinted ground, the mirror of what Sansha does on dark.
   sisters:{em:"#2f6fe0",th:"#dc2626",kin:"#57504f",exp:"#c2410c"},
 };
+// The three HP layers, as the fit snapshot card's EHP bar colours them (the reasoning is there).
+// Theme-independent: the card is exported as an image and has to read the same everywhere.
+export const LAYER_COLORS={shield:"#0a9fe0",armor:"#0b9b52",hull:"#6d7f99"};
 // Falls back to dark rather than indexing straight in: this is read on every damage-profile render,
 // and a theme whose author forgot this table would otherwise take the whole app down instead of
 // showing four slightly-off colours.

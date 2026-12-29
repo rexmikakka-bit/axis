@@ -1331,6 +1331,7 @@ export default {
   "Offline · showing saved details. Contract availability may have changed.": "离线 · 显示已保存的详情。合同的可用性可能已变化。",
   "On this fit": "在此配置上",
   "Time to kill": "击毁时间",
+  "Toolbar readout": "工具栏读数",
   "Target HP": "目标HP",
   "Only available on Fuzzwork, which prices a whole batch in one request. ceve-market needs one request per item, so downloading everything from it is not practical.": "仅 Fuzzwork 可用，它一次请求即可为整批物品定价。ceve-market 每个物品需要一次请求，因此从那里下载全部价格并不现实。",
   "Only show what fits": "只显示能装上的",

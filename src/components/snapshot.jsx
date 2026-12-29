@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { C } from "../theme.js";
 import { eveRender } from "../lib/icons.js";
 import { tidByName, TYPES } from "../calc.js";
-import { loadedChargeCount } from "../lib/core.js";
+import { loadedChargeCount, LAYER_COLORS } from "../lib/core.js";
 import { abyssalGrade } from "../lib/eft-export.js";
 import { getCachedPrices, fetchPrices, priceAsOf } from "../prices.js";
 import { fmtPriceAge } from "../lib/fmt.js";
@@ -377,7 +377,8 @@ function FitCard({ cardRef, fitName, shipName, shipTypeID, shipFaction, shipClas
   // and armor stays green because no damage type is green; hull is neutral, which is also what it is.
   // Deepened and saturated on Owen's ask: the lighter pastel set, the armor green above all,
   // washed out against the panel.
-  const layerColor = { shield: "#0a9fe0", armor: "#0b9b52", hull: "#6d7f99" };
+  // (lib/core.js LAYER_COLORS, shared with the fit toolbar's EHP readout.)
+  const layerColor = LAYER_COLORS;
   const activeDrones = (drones ?? []).filter((d) => d?.name);
   const activeFighters = (fighters ?? []).filter((f) => f?.name);
   const imp = shortenImplants(implants);
