@@ -25,6 +25,14 @@ on:
         type: boolean
         required: true
         default: true
+      runner:
+        # macos-26 is the fallback for when the xcode-27 pool has no Mac free ("not acquired" after
+        # a 15-minute queue, four times running on 2026-12-29). Its iOS 26 SDK is accepted until
+        # April 2027; after that, only xcode-27 will upload.
+        description: 'Runner image. xcode-27 (iOS 27 SDK) normally; macos-26 (iOS 26 SDK) when xcode-27 has no capacity.'
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
 
 jobs:
   testflight:
@@ -32,14 +40,15 @@ jobs:
     # xcode-27 (GitHub's macOS 27 image, Xcode 27.1 default) for the iOS 27 SDK. App Store Connect
     # enforces a minimum SDK and raises it roughly annually: from April 2027 it rejects builds made
     # with the iOS 26 SDK that macos-26 ships, as macos-15's Xcode 16.4 / iOS 18.5 was rejected before.
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 60
 
     env:
       # Apple's current floor for uploads. Bump this and the runner image together when Apple
       # raises it — the check below turns that from a 409 after a full build into an instant fail.
       # 27 ahead of Apple's April 2027 floor, so a runner image slipping back to Xcode 26 fails here.
-      MIN_IOS_SDK_MAJOR: '27'
+      # The macos-26 fallback checks against Apple's actual floor today, 26.
+      MIN_IOS_SDK_MAJOR: ${{ inputs.runner == 'macos-26' && '26' || '27' }}
       # Build numbers must strictly increase; App Store Connect rejects a duplicate outright.
       # github.run_number is monotonic per workflow and never resets.
       BUILD_NUMBER: ${{ github.run_number }}

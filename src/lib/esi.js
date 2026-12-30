@@ -30,6 +30,7 @@ const CHARS_KEY = 'axis_esi_chars';
 const ACTIVE_KEY = 'axis_esi_active';
 const PKCE_KEY = 'axis_esi_pkce_pending';
 const SKILLS_KEY = 'axis_esi_skills';
+const ATTRS_KEY = 'axis_esi_attributes';
 
 // ─── Storage ────────────────────────────────────────────────────────────────────
 // Fires whenever linked characters or the active character change, so every mounted ESI UI
@@ -74,6 +75,7 @@ export function removeCharacter(characterId) {
   const list = loadChars().filter(c => c.characterId !== characterId);
   saveChars(list);
   storeCharacterSkills(characterId, null);
+  storeCharacterAttributes(characterId, null);
   if (getActiveCharacterId() === characterId) setActiveCharacterId(list[0]?.characterId ?? null);
   else notifyChange();
 }
@@ -329,8 +331,30 @@ export function getStructure(characterId, structureId, signal) {
 
 // { skills: [{skill_id, trained_skill_level, active_skill_level, skillpoints_in_skill}], total_sp, unallocated_sp }
 export function getCharacterSkills(characterId) {
+  // Every skill sync (phone, Characters sheet, desktop Settings) comes through here, so this is where
+  // the character's attributes are refreshed too: the pilot sheet's training-time estimate needs them.
+  // Same scope (esi-skills.read_skills.v1), so no re-login. Fire-and-forget: a failure only leaves the
+  // estimate on default attributes.
+  esiRequest(characterId, 'GET', `/characters/${characterId}/attributes/`)
+    .then(a => storeCharacterAttributes(characterId, a)).catch(() => {});
   return esiRequest(characterId, 'GET', `/characters/${characterId}/skills/`);
 }
+
+// ─── Per-character attributes ───────────────────────────────────────────────────
+// {charisma, intelligence, memory, perception, willpower} as ESI reports them, keyed by character.
+export function getAllCharacterAttributes() {
+  try { return JSON.parse(localStorage.getItem(ATTRS_KEY)) ?? {}; } catch { return {}; }
+}
+// null removes the character's entry (removeCharacter).
+function storeCharacterAttributes(characterId, a) {
+  const all = getAllCharacterAttributes();
+  if (a === null) delete all[String(characterId)];
+  else if (typeof a?.perception === 'number')
+    all[String(characterId)] = { charisma: a.charisma, intelligence: a.intelligence, memory: a.memory, perception: a.perception, willpower: a.willpower };
+  else return;
+  try { localStorage.setItem(ATTRS_KEY, JSON.stringify(all)); } catch {}
+}
+
 // [{fitting_id, name, description, ship_type_id, items: [{flag, quantity, type_id}]}]
 export function getCharacterFittings(characterId) {
   return esiRequest(characterId, 'GET', `/characters/${characterId}/fittings/`);

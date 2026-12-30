@@ -440,6 +440,10 @@ const DMG_COLORS={
   // warmed for its rose-tinted ground, the mirror of what Sansha does on dark.
   sisters:{em:"#2f6fe0",th:"#dc2626",kin:"#57504f",exp:"#c2410c"},
 };
+// The three HP layers, as the fit snapshot card's EHP bar colours them (the reasoning is there).
+// Theme-independent: the card is exported as an image and has to read the same everywhere.
+// Armor is the amber Stats › Recharge Rates gives armor rep (the dark theme's C.warning), on Owen's ask.
+export const LAYER_COLORS={shield:"#0a9fe0",armor:"#f59e0b",hull:"#6d7f99"};
 // Falls back to dark rather than indexing straight in: this is read on every damage-profile render,
 // and a theme whose author forgot this table would otherwise take the whole app down instead of
 // showing four slightly-off colours.
@@ -519,6 +523,26 @@ function gestureTarget(states,cur,gesture){
 // thread for ~500ms, so a genuine 140ms double-tap reads as 650ms and silently degrades into two
 // single taps.
 export const DOUBLE_TAP_MS=300;
+
+// A press held for `ms` runs `onHold`; spread the result onto the element. `ref` is a useRef the
+// caller owns (one is enough for a whole list, since only one finger presses at a time), and
+// `ref.current.held` stays true until the click that follows the release, which the element's
+// onClick should check and swallow — `consumeHold(ref)` does both. The same 450 ms as the state dot.
+// Cancelled by a finger that travels (a scroll starting on the row) or a pointercancel, NOT by
+// pointerleave: the fit list re-renders under the press and Chromium fires a spurious leave for it.
+export function holdProps(ref,onHold,ms=450){
+  const stop=()=>clearTimeout(ref.current?.timer);
+  return{
+    onPointerDown:e=>{stop();ref.current={held:false,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{ref.current.held=true;
+      // iOS starts a text selection under a long press, and it lands on whatever onHold reveals there.
+      try{window.getSelection()?.removeAllRanges();}catch{/* no selection API */}
+      onHold();},ms)};},
+    onPointerMove:e=>{const r=ref.current;if(r&&!r.held&&Math.hypot(e.clientX-r.x,e.clientY-r.y)>10)stop();},
+    onPointerUp:stop,onPointerCancel:stop,
+    onContextMenu:e=>e.preventDefault(),   // long-press on touch otherwise raises the OS menu
+  };
+}
+export const consumeHold=ref=>{const h=!!ref.current?.held;if(ref.current)ref.current.held=false;return h;};
 const calcTransversal=(a,b)=>{const d=Math.abs(a-b)%360,n=d>180?360-d:d;return Math.min(n,180-n);};
 
 // ── Ship lookup ────────────────────────────────────────────────────

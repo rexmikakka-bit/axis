@@ -129,7 +129,9 @@ export function targetFitProfile(shipName, fit, skills, sel = {}, ctx = {}) {
   const run = (slots) => {
     try {
       const cs = calcFitStats(ref, slots, fit.drones ?? [], skills, opts);
-      return cs ? { sig: cs.sigRadius, vel: Math.round(cs.maxVelocityAB ?? cs.maxVelocity ?? 0) } : null;
+      // `tank` is each layer's raw HP and resists, for the damage graph's time to kill.
+      return cs ? { sig: cs.sigRadius, vel: Math.round(cs.maxVelocityAB ?? cs.maxVelocity ?? 0),
+                    tank: ['shield', 'armor', 'hull'].map(k => ({ hp: cs[`${k}HP`] ?? 0, res: cs.resists?.[k] ?? {} })) } : null;
     } catch { return null; }
   };
   const now = run(forced(prop === 'none' ? null : prop, mjd));
@@ -153,6 +155,32 @@ export function targetFitProfile(shipName, fit, skills, sel = {}, ctx = {}) {
 
   return { ...now, scrammed, props, prop, hasMjd, mjd, savedProp, savedMjd,
            incoming: { sigList: pe?.sigList ?? [], webList: pe?.webList ?? [] } };
+}
+
+/**
+ * Seconds to strip a target fit's `tank` (targetFitProfile's per-layer raw HP and resists) at `dps`
+ * BEFORE resists, split by damage type as `split` ({em, th, kin, exp}, any scale). Each layer is
+ * taken through its own resists in turn, shield to hull: no overkill carried between layers, no reps
+ * on the target. Null when nothing gets through.
+ */
+export function killSeconds(dps, split, tank) {
+  const ehp = tankEhp(split, tank);
+  return dps > 0 && ehp != null ? ehp / dps : null;
+}
+
+/** That tank's EHP against the damage mix `split`: the HP the time to kill is spent on. */
+export function tankEhp(split, tank) {
+  const types = ['em', 'th', 'kin', 'exp'];
+  const sum = types.reduce((a, k) => a + (split?.[k] ?? 0), 0);
+  if (!(sum > 0) || !tank?.length) return null;
+  let ehp = 0;
+  for (const { hp, res } of tank) {
+    if (!(hp > 0)) continue;
+    const through = types.reduce((a, k) => a + (split[k] ?? 0) / sum * (1 - (res?.[k] ?? 0) / 100), 0);
+    if (!(through > 0)) return null;
+    ehp += hp / through;
+  }
+  return ehp;
 }
 
 /**

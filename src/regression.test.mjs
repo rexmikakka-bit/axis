@@ -9346,7 +9346,7 @@ Nanofiber Internal Structure II
   check('rigtext', 'an add prints an amount, metres as km', rigText('Medium Drone Control Range Augmentor I'), '+15 km Drone control range / −10% CPU output');
   check('rigtext', 'Higgs Anchor: the assignment is left out', rigText('Small Higgs Anchor I'), '−75% Velocity, −55% Inertia modifier, +100% Mass / −10% Warp speed');
   // Implants and damage modules get the same section (itemBonuses), all bonuses: no drawback inference.
-  const { itemBonuses, isDamageMod } = await import('./lib/rig-bonuses.js');
+  const { itemBonuses } = await import('./lib/rig-bonuses.js');
   const itemText = (n) => { const r = itemBonuses(tid(n)); if (!r) return null; const s = (rows) => rows.map(x => `${rigLine(x, A(n, x.attr))} ${x.label}`).join(', ');
     return r.drawbacks.length ? `${s(r.bonuses)} / ${s(r.drawbacks)}` : s(r.bonuses); };
   check('rigtext', 'Gyrostabilizer: damage and rate of fire, scoped', itemText('Gyrostabilizer II'), '−10.5% Weapon cycle time (projectile turrets), +10% Damage (projectile turrets)');
@@ -9369,12 +9369,74 @@ Nanofiber Internal Structure II
     const drones = [{ name: 'Hammerhead II', typeID: tid('Hammerhead II'), qty: 5, active: true }];
     const cs = calcFitStats(ship, { ...EMPTY, high, low }, drones, null, {});
     const minus = (i) => calcFitStats(ship, { ...EMPTY, high, low: low.filter((_, j) => j !== i) }, drones, null, {}).totalDps.total;
-    const w = (i) => cs.fittedItems.get(low[i].id)._dpsWithout();
+    const w = (i) => { const d = cs.fittedItems.get(low[i].id)._without(); return { with: d.with.dps, without: d.without.dps }; };
     check('rigtext', 'damage module DPS: with = the fit\'s total DPS', w(0).with, cs.totalDps.total, 1e-9);
     check('rigtext', 'damage module DPS: a third BCS, against the fit with two', w(2).without, minus(2), 1e-9);
     check('rigtext', 'damage module DPS: a DDA counts the drones', w(3).without, minus(3), 1e-9);
     check('rigtext', 'damage module DPS: a DDA adds something', w(3).with - w(3).without > 1 ? 1 : 0, 1, 0);
-    check('rigtext', 'damage module DPS: BCS and DDA are damage modules, a launcher is not', [isDamageMod(low[0].typeID), isDamageMod(low[3].typeID), !isDamageMod(high[0].typeID)].every(Boolean) ? 1 : 0, 1, 0);
+    // Variations: a swap across a group is measured as the swap would land, both slots at once.
+    const swapped = calcFitStats(ship, { ...EMPTY, high, low: [S('Ballistic Control System I', 'online'), S('Ballistic Control System I', 'online'), low[2], low[3]] }, drones, null, {});
+    check('rigtext', 'variations: swapping a BCS group to T1 = the fit with T1 BCSs', cs._swapStats([low[0].id, low[1].id], { typeID: tid('Ballistic Control System I'), name: 'Ballistic Control System I' }).dps, swapped.totalDps.total, 1e-9);
+    // Unpenalised: the other BCSs offlined, so each of the three is worth what the first one is.
+    const al = (i) => cs.fittedItems.get(low[i].id)._alone();
+    const only = (keep) => calcFitStats(ship, { ...EMPTY, high, low: keep }, drones, null, {}).totalDps.total;
+    check('rigtext', 'unpenalised DPS: with = one BCS and the DDA', al(2).with.dps, only([low[2], low[3]]), 1e-9);
+    check('rigtext', 'unpenalised DPS: without = the DDA alone', al(2).without.dps, only([low[3]]), 1e-9);
+    check('rigtext', 'unpenalised DPS: the third BCS is worth the first', al(2).with.dps - al(2).without.dps, al(0).with.dps - al(0).without.dps, 1e-9);
+    check('rigtext', 'unpenalised DPS: more than its marginal worth', (al(2).with.dps - al(2).without.dps) > (w(2).with - w(2).without) ? 1 : 0, 1, 0);
+    check('rigtext', 'damage module DPS: a BCS adds no EHP', cs.fittedItems.get(low[0].id)._without().with.ehp - cs.fittedItems.get(low[0].id)._without().without.ehp, 0, 0);
+  }
+  // The pilot sheet's training time (lib/train-time.js), against EVE's published skill-point table.
+  {
+    const { spForLevel, skillTrainSeconds, missingTrainTime, fmtTrainTime } = await import('./lib/train-time.js');
+    check('train', 'rank 1 skill points per level', [1, 2, 3, 4, 5].map(l => spForLevel(1, l)).join(','), '250,1415,8000,45255,256000');
+    check('train', 'rank 5 level V', spForLevel(5, 5), 1280000, 0);
+    // Gunnery: rank 1, perception/willpower. 27/21 trains 27 + 10.5 = 37.5 SP a minute.
+    const P = { charisma: 17, intelligence: 17, memory: 17, perception: 27, willpower: 21 };
+    check('train', 'Gunnery 0 → V at 27/21', skillTrainSeconds(3300, 0, 5, P), 256000 / 37.5 * 60, 1e-9);
+    check('train', 'Gunnery IV → V counts only the last level', skillTrainSeconds(3300, 4, 5, P), (256000 - 45255) / 37.5 * 60, 1e-9);
+    const gun = SKILL_CATALOG.find(e => e.typeID === 3300);
+    const r = missingTrainTime([{ key: gun.key, have: 4, required: 5 }, { key: gun.key, have: 3, required: 4 }], P);
+    check('train', 'missing list total sums its rows', r.total, r.rows[0].seconds + r.rows[1].seconds, 1e-9);
+    check('train', 'an unknown skill makes the total unknown', missingTrainTime([{ key: 'noSuchSkill', have: 0, required: 1 }], P).total === null ? 1 : 0, 1, 0);
+    check('train', 'format: days and hours', fmtTrainTime(3 * 86400 + 4 * 3600 + 59), '3d 4h');
+    check('train', 'format: hours and minutes, rounded up', fmtTrainTime(5 * 3600 + 11 * 60 + 1), '5h 12m');
+  }
+  // ...and a tank module what it adds to EHP, weighted by the incoming damage profile like the Stats page.
+  {
+    let n = 0; const S = (name, state) => ({ ...M(name, state), id: `e${n++}` });
+    const ship = { typeID: tid('Raven'), name: 'Raven' };
+    const mid = [S('Large Shield Extender II', 'online'), S('Large Shield Extender II', 'online'), S('Multispectrum Shield Hardener II', 'active')];
+    const cs = calcFitStats(ship, { ...EMPTY, mid }, [], null, {});
+    const { headlineStats } = await import('./calc.js');
+    check('rigtext', 'EHP headline with no profile = the even-split totalEHP', headlineStats(cs).ehp, cs.totalEHP, 1e-9);
+    const minus = (i, prof) => headlineStats(calcFitStats(ship, { ...EMPTY, mid: mid.filter((_, j) => j !== i) }, [], null, { damageProfile: prof }), prof).ehp;
+    check('rigtext', 'tank module EHP: an extender, against the fit with one', cs.fittedItems.get(mid[1].id)._without().without.ehp, minus(1), 1e-9);
+    const EXP = [0, 0, 0, 1];
+    const csx = calcFitStats(ship, { ...EMPTY, mid }, [], null, { damageProfile: EXP });
+    check('rigtext', 'tank module EHP: a hardener, under an all-explosive profile', csx.fittedItems.get(mid[2].id)._without().without.ehp, minus(2, EXP), 1e-9);
+    check('rigtext', 'tank module EHP: the profile changes the answer', headlineStats(csx, EXP).ehp !== headlineStats(cs).ehp ? 1 : 0, 1, 0);
+    // An active MWD's speed is the fit screen's prop-inclusive figure, not the hull's base velocity.
+    const mwd = [...mid, S('500MN Microwarpdrive II', 'active')];
+    const csm = calcFitStats(ship, { ...EMPTY, mid: mwd }, [], null, {});
+    const sp = csm.fittedItems.get(mwd[3].id)._without();
+    check('rigtext', 'prop module speed: with = the MWD speed', sp.with.speed, csm.maxVelocityAB, 1e-9);
+    check('rigtext', 'prop module speed: without = the hull speed', sp.without.speed, csm.maxVelocity, 1e-9);
+    // The fit toolbar's EHP/s bar: one cycle of every local repairer, per layer.
+    const reps = [...mid, S('Large Shield Booster II', 'active'), S('Large Shield Booster II', 'active')];
+    const csr = calcFitStats(ship, { ...EMPTY, mid: reps }, [], null, {});
+    const dur = csr.fittedItems.get(reps[3].id).get('duration') / 1000;
+    check('rigtext', 'one rep cycle: shield HP = HP/s x cycle time', csr.repCycleHP.shield, csr.shieldRepPS * dur, 1e-9);
+    check('rigtext', 'one rep cycle: nothing on armor', csr.repCycleHP.armor, 0, 0);
+  }
+  // The damage graph's time to kill against a target fit: each layer through its own resists.
+  {
+    const { killSeconds, tankEhp } = await import('./lib/graph-target.js');
+    check('ttk', 'the EHP it shows: 1000/0.5 + 500 against EM', tankEhp({ em: 1, th: 0, kin: 0, exp: 0 }, [{ hp: 1000, res: { em: 50 } }, { hp: 500, res: {} }]), 2500, 1e-12);
+    const tank = [{ hp: 1000, res: { em: 50, th: 50, kin: 50, exp: 50 } }, { hp: 500, res: {} }, { hp: 0, res: {} }];
+    check('ttk', 'two layers at 100 EM DPS: 1000/50 + 500/100', killSeconds(100, { em: 1, th: 0, kin: 0, exp: 0 }, tank), 25, 1e-12);
+    check('ttk', 'the split weights the resists', killSeconds(100, { em: 1, th: 1, kin: 0, exp: 0 }, [{ hp: 1000, res: { em: 0, th: 100 } }]), 20, 1e-12);
+    check('ttk', 'nothing gets through: no answer', killSeconds(100, { em: 1 }, [{ hp: 10, res: { em: 100 } }]) == null ? 1 : 0, 1, 0);
   }
 
   const rigNode = REAL_MODULE_BROWSER.rigs.find(n => n.id === 3874);
